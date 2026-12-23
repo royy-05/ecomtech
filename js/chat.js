@@ -40,7 +40,7 @@ function aiHtml(m, last) {
   if (m.notice) h += `<p class="notice">${esc(m.notice)}</p>`;
   if (m.sources?.length) h += `<details><summary>${m.sources.length} ${m.sources.length === 1 ? 'source' : 'sources'}</summary><ul>${m.sources.filter((s) => /^https?:/.test(s.url)).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a></li>`).join('')}</ul></details>`;
   // Google asks sites that use its search to show these suggestions. The frame runs no scripts.
-  if (m.suggestions) h += `<iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${esc('<meta name="color-scheme" content="light dark"><base target="_blank">' + m.suggestions)}"></iframe>`;
+  if (m.suggestions) h += `<iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${esc('<meta name="color-scheme" content="light"><base target="_blank">' + m.suggestions)}"></iframe>`;
   if (contact) h += leadForm(m);
   if (m.error) h += `<div class="err" role="alert"><span>${esc(m.error)}</span>${last ? '<button data-retry>Try again</button>' : ''}</div>`;
   else if (last && options.length) h += `<div class="opts">${options.map((o) => `<button data-say="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
