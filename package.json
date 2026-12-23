@@ -1,0 +1,7 @@
+{
+  "name": "ecomtech",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node --env-file-if-exists=.env scripts/dev.mjs" },
+  "engines": { "node": ">=22.9" }
+}

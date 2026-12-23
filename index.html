@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecomtech</title>
+<meta name="description" content="Ask the AI advisor about your brand, or open your ecommerce dashboard.">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<style>
+body{min-height:100vh;display:flex;flex-direction:column}
+header{padding:20px max(20px,4vw)}
+main{flex:1;width:100%;max-width:1080px;margin:auto;padding:24px 20px 64px;display:flex;flex-direction:column;justify-content:center}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.02em;max-width:18ch}
+main>p{font-size:18px;color:var(--mute);max-width:56ch;margin:14px 0 36px}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.mods a{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;color:var(--ink);text-decoration:none;background:var(--panel)}
+.mods a:hover{border-color:var(--accent)}
+.pic{height:210px;background:var(--side);border-bottom:1px solid var(--line);padding:22px 24px 0;overflow:hidden}
+.mods div:last-child{padding:18px 24px 22px}.mods h2{font-size:22px;margin-bottom:4px}.mods p{color:var(--mute)}
+.q{background:var(--soft);border-radius:16px;padding:8px 14px;width:fit-content;margin:0 0 12px auto}
+.a{display:grid;gap:8px}.a i{height:9px;border-radius:5px;background:var(--line)}
+.type{margin-top:20px;border:1px solid var(--line);border-radius:20px;background:var(--panel);padding:10px 10px 10px 16px;display:flex;justify-content:space-between;align-items:center;color:var(--mute)}.type b{width:28px;height:28px;border-radius:50%;background:var(--accent)}
+.dash{display:grid;grid-template-columns:78px 1fr;height:100%;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--panel)}
+.dash ul{border-right:1px solid var(--line);padding:14px 10px;display:grid;gap:9px;align-content:start}.dash li{height:8px;border-radius:4px;background:var(--line)}.dash li:first-child{background:var(--accent)}
+.dash svg{width:100%;height:100%;display:block}
+</style>
+</head>
+<body>
+<header><a class="brand" href="/"><img src="/icon.svg" alt="">Ecomtech</a></header>
+<main>
+  <h1>Build a brand, or run the one you have</h1>
+  <p>Get advice on your brand or your first product. Then see orders, delivery, ads and SEO in one place.</p>
+  <div class="mods">
+    <a href="/chat.html"><div class="pic" aria-hidden="true"><div class="q">I have a skincare brand</div><div class="a"><i style="width:88%"></i><i style="width:96%"></i><i style="width:62%"></i></div><div class="type">Ask anything<b></b></div></div>
+      <div><h2>AI chat</h2><p>Brand analysis, competitors and fixes, or ideas for what to sell.</p></div></a>
+    <a href="/dashboard.html"><div class="pic" aria-hidden="true"><div class="dash"><ul><li></li><li></li><li></li><li></li><li></li><li></li></ul><svg viewBox="0 0 300 180" preserveAspectRatio="none"><path d="M0 130 40 112 80 122 120 88 160 98 200 62 240 74 300 34V180H0z" fill="var(--tint)"/><path d="M0 130 40 112 80 122 120 88 160 98 200 62 240 74 300 34" fill="none" stroke="var(--c1)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg></div></div>
+      <div><h2>Dashboard</h2><p>Store, logistics, Meta Ads, Google Ads, SEO and analytics together.</p></div></a>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,61 @@
+// Sample data for the prototype. Every screen reads from here, so this is the file to replace
+// when real accounts are connected.
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+export const day = (ago) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ago); return d; };
+
+// name, type, price, cost, stock, sold in 30 days
+export const products = [
+  ['Stoneware mug set', 'Kitchen', 999, 340, 184, 312], ['Block print table runner', 'Linen', 649, 180, 96, 201], ['Brass table lamp', 'Lighting', 2199, 780, 12, 74],
+  ['Bamboo drawer organiser', 'Kitchen', 699, 210, 240, 188], ['Hand-tufted cushion cover', 'Linen', 549, 165, 8, 266], ['Terracotta planter', 'Garden', 449, 130, 0, 143],
+  ['Cotton throw blanket', 'Linen', 1499, 520, 63, 118], ['Marble cheese board', 'Kitchen', 1299, 460, 41, 87], ['Scented soy candle', 'Decor', 399, 110, 310, 295], ['Cane wall mirror', 'Decor', 1899, 690, 19, 52],
+].map(([name, type, price, cost, stock, sold], i) => ({ id: `KC-${101 + i}`, name, type, price, cost, stock, sold, status: 'Active' }));
+
+const NAMES = ['Asha Nair', 'Kabir Sethi', 'Meenal Joshi', 'Farhan Ali', 'Tenzin Dorji', 'Priya Raman', 'Nikhil Shah', 'Sana Qureshi', 'Arjun Das', 'Lata Pillai', 'Dev Malhotra', 'Ritu Bora', 'Joel Fernandes', 'Ira Kulkarni', 'Manav Gill', 'Zoya Khan'];
+const CITIES = [['Pune', '411001', 'West'], ['Jaipur', '302001', 'North'], ['Kochi', '682001', 'South'], ['Indore', '452001', 'West'], ['Delhi', '110001', 'North'], ['Mumbai', '400001', 'West'], ['Surat', '395003', 'West'], ['Lucknow', '226001', 'North'], ['Bengaluru', '560001', 'South'], ['Guwahati', '781001', 'East']];
+export const SERVICES = ['Surface', 'Express', 'Air'];
+const NDR = ['Customer not available', 'Wrong address', 'Customer refused', 'Phone not reachable'];
+
+// status: To ship > Pickup booked > In transit > Out for delivery > Delivered, or Failed delivery / Returning / Returned
+export const orders = Array.from({ length: 120 }, (_, i) => {
+  const ago = Math.floor(i / 8), p = products[Math.floor(rnd() * 10)], c = CITIES[Math.floor(rnd() * 10)], who = NAMES[Math.floor(rnd() * 16)], qty = rnd() > 0.8 ? 2 : 1, cod = rnd() < 0.42, r = rnd();
+  let status = 'To ship';
+  if (ago === 1) status = r > 0.5 ? 'Pickup booked' : 'To ship';
+  else if (ago > 1 && ago < 5) status = r > 0.88 ? 'Failed delivery' : r > 0.7 ? 'Out for delivery' : 'In transit';
+  else if (ago >= 5) status = r < (cod ? 0.2 : 0.05) ? (ago < 9 ? 'Returning' : 'Returned') : ago < 7 && r > 0.93 ? 'Failed delivery' : 'Delivered';
+  const weight = Math.round((0.4 + rnd() * 1.4) * qty * 10) / 10, service = SERVICES[Math.floor(rnd() * 3)];
+  return { id: 5480 - i, date: day(ago), ago, product: p, qty, amount: p.price * qty, name: who, city: c[0], pin: c[1], zone: c[2], pay: cod ? 'Cash on delivery' : 'Prepaid', status, weight, service,
+    awb: status === 'To ship' ? '' : `EC${780120000 + i * 37}`, freight: Math.round(38 + weight * 30 + (cod ? 28 : 0)), reason: NDR[Math.floor(rnd() * 4)], tries: 1 + Math.floor(rnd() * 2) };
+});
+orders.forEach((o) => { if (o.status === 'To ship' || o.status === 'Pickup booked') o.tries = 0; });
+
+export const customers = [...new Set(orders.map((o) => o.name))].map((name) => {
+  const mine = orders.filter((o) => o.name === name);
+  return { name, city: mine[0].city, orders: mine.length, spent: mine.reduce((t, o) => t + o.amount, 0), last: mine[0].date };
+});
+
+// 180 days of totals, so any range can be compared with the one before it
+export const days = Array.from({ length: 180 }, (_, i) => {
+  const g = 1 + i * 0.004, date = day(179 - i), w = [1.18, 0.92, 0.9, 0.95, 1, 1.07, 1.2][date.getDay()], n = Math.round(33 * g * w * (0.87 + rnd() * 0.26)), sales = n * (980 + rnd() * 170), meta = 5000 * g * (0.9 + rnd() * 0.2), google = 3000 * g * (0.9 + rnd() * 0.2);
+  return { date, orders: n, sales, cost: sales * 0.345, freight: n * 71, returns: sales * 0.085, meta, google, metaSales: meta * (2.4 + rnd() * 0.6), googleSales: google * (3.3 + rnd() * 0.8),
+    metaViews: meta * (4.6 + rnd()), metaClicks: meta * (0.085 + rnd() * 0.015), googleViews: google * (3.1 + rnd()), googleClicks: google * (0.1 + rnd() * 0.02), visits: Math.round(n * (42 + rnd() * 7)), searchClicks: Math.round(150 * g * w * (0.9 + rnd() * 0.2)), searchViews: Math.round(5200 * g * w * (0.9 + rnd() * 0.2)) };
+});
+
+// name, share of spend, how well it returns compared with the account
+export const metaCampaigns = [['Best sellers, new buyers', 0.42, 1.12, 'Active'], ['Viewed but did not buy', 0.23, 1.4, 'Active'], ['Festive video', 0.35, 0.59, 'Active']];
+export const metaSets = [['Women 25 to 44, metro cities', 'Best sellers, new buyers', 0.26, 1.18, 'Active'], ['Home decor interest', 'Best sellers, new buyers', 0.16, 1.02, 'Active'], ['Cart visitors, 14 days', 'Viewed but did not buy', 0.13, 1.6, 'Active'], ['Product viewers, 30 days', 'Viewed but did not buy', 0.1, 1.14, 'Active'], ['Broad, all India', 'Festive video', 0.35, 0.59, 'Active']];
+export const metaAds = [['Mug set in morning light', 'Photo', 0.22, 1.2, 'Active'], ['Lamp before and after', 'Reel', 0.18, 1.1, 'Active'], ['Three ways to style a runner', 'Carousel', 0.15, 1.22, 'Active'], ['Come back for your cart', 'Catalogue', 0.13, 1.55, 'Active'], ['Festive table, 30 seconds', 'Video', 0.32, 0.55, 'Active']];
+export const googleCampaigns = [['Brand name search', 0.22, 1.5, 'Active'], ['Shopping listings', 0.5, 1.02, 'Active'], ['General product search', 0.28, 0.57, 'Active']];
+export const googleGroups = [['Brand terms', 'Brand name search', 0.22, 1.5, 'Active'], ['Kitchen products', 'Shopping listings', 0.29, 1.1, 'Active'], ['Lighting and decor', 'Shopping listings', 0.21, 0.91, 'Active'], ['Table linen', 'General product search', 0.15, 0.7, 'Active'], ['Planters', 'General product search', 0.13, 0.42, 'Active']];
+export const googleKeywords = [['kesar and clay', 'Exact', 0.2, 1.52, 'Active'], ['stoneware mugs', 'Phrase', 0.24, 1.14, 'Active'], ['brass table lamp', 'Phrase', 0.19, 1.0, 'Active'], ['table runner online', 'Broad', 0.19, 0.74, 'Active'], ['plant pots', 'Broad', 0.18, 0.51, 'Active']];
+export const searchTerms = [['kesar and clay mugs', 0.18, 1.6], ['handmade mug set of 4', 0.23, 1.2], ['brass lamp for bedside', 0.2, 1.05], ['cotton table runner 6 seater', 0.2, 0.8], ['free plant pots', 0.19, 0.2]];
+export const shopping = [['Stoneware mug set', 0.31, 1.2], ['Brass table lamp', 0.24, 1.08], ['Cotton throw blanket', 0.2, 0.94], ['Cane wall mirror', 0.14, 0.82], ['Marble cheese board', 0.11, 0.66]];
+
+export const seoKeywords = [['kesar and clay', 1, 0, 0.34, 0.09], ['stoneware mug set', 4, 3, 0.2, 0.18], ['block print table runner', 6, 5, 0.17, 0.17], ['brass table lamp online', 9, 2, 0.13, 0.21], ['cane wall mirror', 13, 4, 0.1, 0.17], ['terracotta planter price', 21, -4, 0.06, 0.18]];
+export const seoPages = [['/products/stoneware-mug-set', 0.29, 0.2], ['/', 0.27, 0.15], ['/collections/linen', 0.18, 0.22], ['/products/brass-table-lamp', 0.15, 0.24], ['/blog/how-to-style-a-table', 0.11, 0.19]];
+
+export const discounts = [{ code: 'FIRST10', type: '10% off first order', used: 214, status: 'Active' }, { code: 'DIWALI20', type: '20% off orders above ₹1,999', used: 486, status: 'Ended' }, { code: 'FREESHIP', type: 'Free delivery above ₹799', used: 731, status: 'Active' }];
+export const checkouts = Array.from({ length: 9 }, (_, i) => { const p = products[(i * 3) % 10]; return { name: NAMES[(i * 5 + 2) % 16], product: p.name, amount: p.price, date: day(Math.floor(i / 3)), step: ['Address', 'Payment', 'Delivery option'][i % 3], status: i % 4 === 1 ? 'Recovered' : 'Open' }; });
+export const returns = orders.filter((o) => o.status === 'Delivered').filter((_, i) => i % 9 === 0).map((o, i) => ({ o, why: ['Damaged in transit', 'Different from photo', 'Changed mind'][i % 3], status: ['Requested', 'Pickup booked', 'Refunded'][i % 3] }));
+export const disputes = orders.filter((o) => o.awb).filter((_, i) => i % 12 === 0).map((o) => ({ o, charged: Math.round((o.weight + 0.5) * 10) / 10, extra: 34, status: 'Open' }));
+export const team = [{ name: 'Brand owner', role: 'Owner', sees: 'Everything' }, { name: 'Ecomtech account manager', role: 'Manager', sees: 'Everything except billing' }, { name: 'Packing team', role: 'Staff', sees: 'Orders and logistics' }];

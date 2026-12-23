@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard | Ecomtech</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+<aside id="side">
+  <div class="row"><a class="brand" href="/"><img src="/icon.svg" alt="">Ecomtech</a><button class="icon" id="hide" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <nav class="nav" id="nav" aria-label="Dashboard"></nav>
+  <a class="btn alt" href="/chat.html">Open AI chat</a>
+</aside>
+<div id="veil" hidden></div>
+<div id="page">
+  <header id="bar">
+    <button class="icon" id="menu" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <span class="sample">Sample data</span>
+    <label>Store runs on <select id="platform"><option value="shopify">Shopify</option><option value="woo">WooCommerce</option><option value="custom">Custom website</option></select></label>
+  </header>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="drawer" aria-labelledby="dtitle"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

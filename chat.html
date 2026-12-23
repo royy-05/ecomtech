@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI chat | Ecomtech</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/chat.css">
+</head>
+<body>
+<aside id="side">
+  <div class="row"><a class="brand" href="/"><img src="/icon.svg" alt="">Ecomtech</a><button class="icon" id="hide" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <button class="btn alt" id="new">New chat</button>
+  <h2>Chats</h2>
+  <ul id="list"></ul>
+  <a class="btn alt" href="/dashboard.html">Open dashboard</a>
+</aside>
+<div id="veil" hidden></div>
+<main>
+  <header><button class="icon" id="menu" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="title">New chat</span></header>
+  <div id="scroll"><div id="thread" aria-live="polite" aria-busy="false"></div></div>
+  <div id="foot">
+    <form id="form">
+      <textarea id="msg" rows="1" maxlength="6000" placeholder="Ask about your brand or what to sell" aria-label="Message"></textarea>
+      <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
+    <p>Answers come from Google Gemini and can be wrong. Check important facts, and don’t share private details.</p>
+  </div>
+</main>
+<script type="module" src="/js/chat.js"></script>
+</body>
+</html>
