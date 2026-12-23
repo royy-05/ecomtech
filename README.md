@@ -1,6 +1,6 @@
 # Ecomtech
 
-A start page with two modules: an AI advisor chat powered by Gemini, and an ecommerce dashboard. Plain HTML, CSS and JavaScript, plus one small Vercel Function that keeps the Gemini key private.
+A start page with three modules: an AI advisor chat powered by Gemini, a dashboard for each client, and an admin dashboard for the Ecomtech team. Plain HTML, CSS and JavaScript, plus one small Vercel Function that keeps the Gemini key private.
 
 ## Put it on Vercel
 
@@ -18,12 +18,14 @@ Needs Node.js 22.9 or later. Copy `.env.example` to `.env`, add your key, then r
 
 | File | What it does |
 |---|---|
-| `index.html`, `chat.html`, `dashboard.html` | The three pages |
+| `index.html`, `chat.html`, `dashboard.html`, `admin.html` | The pages |
 | `api/chat.js` | Talks to Gemini. The advisor's instructions are at the top |
 | `js/config.js` | Your WhatsApp number for contact requests |
-| `js/tabs.js` | What each dashboard tab shows |
+| `js/tabs.js` | What each client dashboard tab shows |
+| `js/admin.js` | The admin dashboard: tabs and sample data |
+| `js/shell.js` | The menu, tables and side panel both dashboards share |
 | `js/data.js` | The sample data to replace with real accounts |
 
 ## What is real and what is sample
 
-The chat gives live Gemini answers. Everything in the dashboard is sample data, and its buttons change only what is on the screen. Contact requests stay in the visitor's browser until a WhatsApp number is set.
+The chat gives live Gemini answers. Both dashboards use sample data, and their buttons change only what is on the screen. Contact requests stay in the visitor's browser, so the admin dashboard shows only requests made in the same browser. The admin dashboard has no login yet: add one, and a database, before it holds real leads.

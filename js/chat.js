@@ -28,7 +28,7 @@ function leadForm(m) {
     const text = `Hi Ecomtech, I'm ${m.lead.name}${m.lead.brand ? ` from ${m.lead.brand}` : ''}. I spoke to your AI advisor and want to go ahead. My number is ${m.lead.phone}.`;
     return `<div class="lead"><h3>Thanks, ${esc(m.lead.name)}</h3>${WHATSAPP
       ? `<p>Your details are ready. Send them to our team on WhatsApp.</p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}">Send on WhatsApp</a>`
-      : '<p>Your request is saved in this browser. This is a prototype, so it has not been sent to anyone yet.</p>'}</div>`;
+      : '<p>Your request is saved in this browser and shows in the admin dashboard here. This is a prototype, so it has not been sent to anyone yet.</p>'}</div>`;
   }
   return `<form class="lead" data-lead novalidate><h3>Talk to the Ecomtech team</h3><label>Name<input name="name" autocomplete="name" maxlength="80"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel" maxlength="16" placeholder="10-digit mobile number"></label><label class="full">Brand name, if you have one<input name="brand" maxlength="80"></label><p class="bad" role="alert" hidden></p><button class="btn">Request a call</button><p>These details are not sent to the AI.</p></form>`;
 }
@@ -165,7 +165,8 @@ document.addEventListener('submit', (e) => {
   if (problem) return;
   const m = current().messages[f.closest('.ai').dataset.i];
   m.lead = { name, phone, brand: f.elements.brand.value.trim() };
-  write(LEADS, [{ ...m.lead, at: new Date().toISOString() }, ...read(LEADS)]);
+  const about = current().title;
+  write(LEADS, [{ ...m.lead, id: crypto.randomUUID(), about, stage: 'New', at: new Date().toISOString() }, ...read(LEADS)]);
   save(); draw();
 });
 

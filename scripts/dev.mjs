@@ -22,7 +22,7 @@ http.createServer(async (req, res) => {
   const name = url.pathname === '/' ? '/index.html' : url.pathname;
   const file = path.join(root, path.normalize(name));
   // Serve only the files the website itself uses.
-  if (!/^\/(index|chat|dashboard)\.html$|^\/(css|js)\/[\w-]+\.(css|js)$|^\/icon\.svg$/.test(name)) return res.writeHead(404).end('Not found');
+  if (!/^\/(index|chat|dashboard|admin)\.html$|^\/(css|js)\/[\w-]+\.(css|js)$|^\/icon\.svg$/.test(name)) return res.writeHead(404).end('Not found');
   try { const body = await readFile(file); res.writeHead(200, { 'Content-Type': `${types[path.extname(file)]}; charset=utf-8` }).end(body); }
   catch { res.writeHead(404).end('Not found'); }
 }).listen(port, () => console.log(`Ecomtech is running at http://localhost:${port}`));
