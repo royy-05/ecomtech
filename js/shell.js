@@ -1,7 +1,7 @@
 // Shared by the client dashboard and the admin dashboard: menu, routing, tables, side panel.
 // Each dashboard passes in its own menus and tabs.
 import { esc } from './markdown.js';
-import { lineChart } from './charts.js';
+import { lineChart, columnChart } from './charts.js';
 
 const $ = (s) => document.querySelector(s);
 let menus, tabs, state;
@@ -26,7 +26,18 @@ const block = {
   note: (b) => `<p class="note">${esc(b.text)}</p>`,
   kpis: (b) => `<dl class="kpis">${b.items.map((k) => `<div><dt>${k.to ? `<a href="#${k.to}">${esc(k.label)}</a>` : esc(k.label)}</dt><dd class="num">${esc(k.value)}</dd><span class="${k.tone || ''}">${esc(k.sub || '')}</span></div>`).join('')}</dl>`,
   chart: (b) => { charts.push(b); return `<section><h2>${esc(b.title)}</h2>${b.series.length > 1 ? `<div class="key">${b.series.map((s, i) => `<button data-series="${charts.length - 1}:${i}" aria-pressed="true"><i style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')}</div>` : ''}<div class="chart" data-chart="${charts.length - 1}"></div></section>`; },
-  bars: (b) => { const max = b.max || Math.max(...b.items.map((x) => x[1])); return `<section><h2>${esc(b.title)}</h2>${b.items.map(([l, v, t]) => `<div class="bar"><span>${esc(l)}</span><div><i style="width:${Math.max(0, (v / max) * 100)}%"></i></div><span class="num">${esc(t)}</span></div>`).join('')}</section>`; },
+  columns: (b) => { charts.push(b); return `<section><h2>${esc(b.title)}</h2><div class="chart" data-chart="${charts.length - 1}"></div></section>`; },
+  choice: (b) => `<div class="chips show" role="group" aria-label="${esc(b.label)}">${b.items.map(([id, name]) => `<button data-pick="${b.id}:${id}" aria-pressed="${id === b.value}">${esc(name)}</button>`).join('')}</div>`,
+  explore: (b) => `<div class="kpis pick" role="group" aria-label="Figure shown in the chart">${b.items.map((k) => `<button data-pick="${b.id}:${k.id}" aria-pressed="${k.id === b.value}"><em>${esc(k.label)}</em><strong class="num">${esc(k.value)}</strong><span class="${k.tone || ''}">${esc(k.sub || '')}</span></button>`).join('')}</div>${html(b.chart)}`,
+  area: (b) => `<div class="area" id="area-${b.id}"><header>${svg(ICONS[b.id])}<div><h2>${esc(b.name)}</h2>${b.about ? `<p>${esc(b.about)}</p>` : ''}</div><a class="btn alt" href="#${b.to}">Open ${esc(b.name)}</a></header>${b.body.map(html).join('')}</div>`,
+  // Each slice has a row beside it with the same name and number, so colour is never the only clue.
+  ring: (b) => {
+    const all = b.items.reduce((t, x) => t + x.value, 0), R = 70, C = 2 * Math.PI * R; let from = 0;
+    const slices = b.items.map((x, i) => { const len = (x.value / all) * C, s = `<circle data-slice="${i}" cx="90" cy="90" r="${R}" stroke="${x.color}" stroke-dasharray="${Math.max(0, len - 2)} ${C}" stroke-dashoffset="${-from}"/>`; from += len; return s; }).join('');
+    return `<section><h2>${esc(b.title)}</h2><div class="ring" data-total="${all}" data-unit="${esc(b.unit)}"><div><svg viewBox="0 0 180 180" aria-hidden="true">${slices}</svg><p><b class="num">${all}</b><span>${esc(b.unit)}</span></p></div><ul>${b.items.map((x, i) => `<li><a href="#${x.to}" data-slice="${i}" data-n="${x.value}"><i style="background:${x.color}"></i>${esc(x.name)}<b class="num">${x.value}</b></a></li>`).join('')}</ul></div></section>`;
+  },
+  pairs: (b) => { const max = Math.max(...b.items.flatMap((x) => [x.a, x.b])); return `<section><h2>${esc(b.title)}</h2><div class="key flat"><span><i style="background:var(--c2)"></i>${esc(b.keys[0])}</span><span><i style="background:var(--c1)"></i>${esc(b.keys[1])}</span></div><div class="pairs">${b.items.map((x) => `<a class="pair" href="#${b.to}"><div><b>${esc(x.name)}</b><span class="st ${toneOf[x.status] || ''}">${esc(x.status)}</span><span class="mute">${esc(x.note)}</span></div>${[[x.a, x.at, 'var(--c2)', b.keys[0]], [x.b, x.bt, 'var(--c1)', b.keys[1]]].map(([v, t, c, k]) => `<div class="track"><i style="width:calc((100% - 84px) * ${v / max});background:${c}"></i><span class="num"><span class="sr">${esc(k)} </span>${esc(t)}</span></div>`).join('')}</a>`).join('')}</div></section>`; },
+  bars: (b) => { const max = b.max || Math.max(...b.items.map((x) => x[1])); return `<section><h2>${esc(b.title)}</h2>${b.items.map(([l, v, t, to]) => { const tag = to ? 'a' : 'div'; return `<${tag} class="bar"${to ? ` href="#${to}"` : ''}><span>${esc(l)}</span><div><i style="width:${Math.max(0, (v / max) * 100)}%"></i></div><span class="num">${esc(t)}</span></${tag}>`; }).join('')}</section>`; },
   todo: (b) => `<section><h2>${esc(b.title)}</h2><ul class="todo">${b.items.map((t) => `<li><div><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>${t.to ? `<a href="#${t.to}">${esc(t.link)}</a>` : ''}</li>`).join('')}</ul></section>`,
   two: (b) => `<div class="two">${b.items.map(html).join('')}</div>`,
   form: (b) => `<form class="form" data-form>${b.fields.map((f) => `<label>${esc(f.label)}${f.options ? `<select id="f-${f.id}" name="${f.id}">${f.options.map((o) => `<option${o === f.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input id="f-${f.id}" name="${f.id}" value="${esc(f.value)}" inputmode="${f.mode || 'text'}" size="12">`}</label>`).join('')}<button class="btn">${esc(b.button)}</button></form>`,
@@ -80,7 +91,7 @@ function drawNav() {
   const now = $('#subtabs [aria-current]');
   if (now) $('#subtabs').scrollLeft = now.offsetLeft - 16;
 }
-const sizes = new ResizeObserver((list) => list.forEach(({ target, contentRect }) => { if (+target.dataset.w !== Math.round(contentRect.width)) { target.dataset.w = Math.round(contentRect.width); lineChart(target, charts[target.dataset.chart]); } }));
+const sizes = new ResizeObserver((list) => list.forEach(({ target, contentRect }) => { if (+target.dataset.w !== Math.round(contentRect.width)) { target.dataset.w = Math.round(contentRect.width); const c = charts[target.dataset.chart]; (c.type === 'columns' ? columnChart : lineChart)(target, c); } }));
 function draw() {
   const t = tabs[route];
   tables = {}; charts = []; sizes.disconnect();
@@ -131,7 +142,8 @@ document.addEventListener('click', (e) => {
   if (!b) { if (row) { const [t, i] = row.dataset.row.split(':'); openDrawer(tables[t].open(tables[t].rows[i])); } return; }
   const d = b.dataset;
   if (d.menu) { expanded = expanded === d.menu ? '' : d.menu; drawNav(); $(`[data-menu="${d.menu}"]`).focus(); }
-  else if (d.range) { state.range = +d.range; draw(); $(`[data-range="${d.range}"]`).focus(); }
+  else if (d.range) { state.range = +d.range; draw(); $(`[data-range="${d.range}"]`).focus({ preventScroll: true }); }
+  else if (d.pick) { const [k, v] = d.pick.split(':'), y = scrollY; state.pick[k] = v; draw(); $(`[data-pick="${d.pick}"]`).focus({ preventScroll: true }); scrollTo(0, y); }
   else if (d.sort) { const [t, c] = d.sort.split(':').map(Number), s = tables[t].sort; tables[t].sort = { col: c, dir: s?.col === c ? -s.dir : 1 }; drawTable(t); $(`[data-sort="${d.sort}"]`).focus(); }
   else if (d.page) { const [t, n] = d.page.split(':').map(Number); tables[t].page += n; drawTable(t); }
   else if (d.csv) csv(tables[d.csv]);
@@ -154,6 +166,17 @@ document.addEventListener('click', (e) => {
   else if ('find' in d) openFind();
   else if ('close' in d) $('#drawer').close();
 });
+// Pointing at a slice or its row shows that number in the middle of the ring.
+function readRing(e) {
+  const ring = e.target.closest?.('.ring') || e.relatedTarget?.closest?.('.ring');
+  if (!ring) return;
+  const on = ['pointerout', 'focusout'].includes(e.type) ? null : e.target.closest('[data-slice]')?.dataset.slice, row = on != null && ring.querySelector(`a[data-slice="${on}"]`);
+  ring.classList.toggle('on', !!row);
+  ring.querySelectorAll('[data-slice]').forEach((x) => x.classList.toggle('at', x.dataset.slice === on));
+  ring.querySelector('p b').textContent = row ? `${Math.round((row.dataset.n / ring.dataset.total) * 100)}%` : ring.dataset.total;
+  ring.querySelector('p span').textContent = row ? `${row.dataset.n} ${ring.dataset.unit}` : ring.dataset.unit;
+}
+['pointerover', 'pointerout', 'focusin', 'focusout'].forEach((n) => document.addEventListener(n, readRing));
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('tr[data-row]')) e.target.click();
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openFind(); }

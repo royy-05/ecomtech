@@ -3,7 +3,7 @@
 --ivory:#fbf9f4;--forest:#1f4d3f;--terracotta:#c96a42;--sand:#efe6d8;--ink:#1b1f1d;--sage:#dcebe1;
 /* Where each colour is used */
 --bg:var(--ivory);--panel:var(--ivory);--side:var(--sand);--soft:var(--sand);--tint:var(--sage);
---accent:var(--forest);--accent-hover:#163a2f;--accent-ink:var(--forest);--c1:var(--forest);--c2:var(--terracotta);
+--accent:var(--forest);--accent-hover:#163a2f;--accent-ink:var(--forest);--c1:var(--forest);--c2:var(--terracotta);--c3:#e0a93b;--c4:#6fa48d;
 /* Shades mixed from the palette, for borders and small text */
 --line:#dccfbb;--mute:#59605c;--good:var(--forest);--bad:#a02f1c;--warn:#8f4424}
 *{box-sizing:border-box;min-width:0}

@@ -1,7 +1,7 @@
 // What each dashboard tab shows. A tab returns a list of blocks, which dashboard.js draws.
 import * as D from './data.js';
 
-export const state = { range: 30, platform: 'shopify', tables: {}, rate: { from: '411001', to: '560001', weight: '0.5', pay: 'Prepaid' } };
+export const state = { range: 30, pick: {}, platform: 'shopify', tables: {}, rate: { from: '411001', to: '560001', weight: '0.5', pay: 'Prepaid' } };
 
 /* ---- helpers ---- */
 const inr = (n) => (n < 0 ? '-' : '') + '₹' + Math.round(Math.abs(n)).toLocaleString('en-IN');
@@ -59,14 +59,61 @@ const link = (to, k) => ({ ...k, to });
 const profit = (l) => sum(l, (d) => d.sales - d.returns - d.cost - d.freight - d.meta - d.google);
 const stockOf = (p) => (p.stock === 0 ? 'Out of stock' : p.stock < 20 ? 'Low stock' : 'In stock');
 
+// Name, share of visits, share of orders.
+const SOURCES = [['Meta Ads', 0.38, 0.33], ['Google search', 0.21, 0.22], ['Google Ads', 0.17, 0.21], ['Direct', 0.14, 0.17], ['Instagram', 0.1, 0.07]];
+const journey = (v, o) => [['Visited', v], ['Viewed a product', v * 0.52], ['Added to cart', v * 0.094], ['Started checkout', v * 0.055], ['Bought', o]];
+
+/* ---- overview ---- */
+const per1 = (n) => `₹${n.toFixed(2)}`;
+// A chart whose figure you choose from the tiles above it, with the period before for comparison.
+const explore = (id, title, metrics) => {
+  const [a, b] = range(), on = metrics.find((m) => m.id === state.pick[id]) || metrics[0], line = (l) => l.map((d) => on.f([d]));
+  return { type: 'explore', id, value: on.id, items: metrics.map((m) => ({ id: m.id, ...trend(m.name, m.f, m.fmt, m.better) })),
+    chart: { type: 'chart', title: `${title}: ${on.name[0].toLowerCase()}${on.name.slice(1)} by day`, format: on.axis || on.fmt, dates: a.map((d) => d.date), series: [{ name: `Last ${state.range} days`, color: 'var(--c1)', values: line(a) }, { name: `${state.range} days before`, color: 'var(--c2)', dash: true, values: line(b) }] } };
+};
+// One column a day, or one a week when there are too many days to read.
+const columns = (title, key, fmt) => {
+  const [a] = range(), size = state.range > 30 ? 7 : 1, items = [];
+  for (let end = a.length; end >= size; end -= size) { const part = a.slice(end - size, end); items.unshift([date(part[0].date), sum(part, key), size > 1 ? `Week from ${date(part[0].date)}` : date(part[0].date)]); }
+  return { type: 'columns', title: `${title} by ${size > 1 ? 'week' : 'day'}`, format: fmt, items };
+};
+const headline = () => {
+  const [a] = range(), low = D.products.filter((p) => p.stock < 20).length, parts = [['Product cost', 'cost'], ['Meta and Google Ads', (d) => d.meta + d.google], ['Returns', 'returns'], ['Shipping', 'freight']].map(([n, k]) => [n, sum(a, k)]);
+  return [explore('main', 'Whole business', [{ id: 'sales', name: 'Sales', f: total('sales'), fmt: big, axis }, { id: 'orders', name: 'Orders', f: total('orders'), fmt: num }, { id: 'ads', name: 'Ad spend', f: (l) => sum(l, 'meta') + sum(l, 'google'), fmt: big, axis, better: '' }, { id: 'profit', name: 'Profit', f: profit, fmt: big, axis }, { id: 'visits', name: 'Visits', f: total('visits'), fmt: num }]),
+    { type: 'two', items: [{ type: 'todo', title: 'Needs attention', items: [{ title: `${at('To ship').length} orders to ship`, text: 'Book a pickup for these first.', to: 'logistics-ship', link: 'Ship orders' }, { title: `${at('Failed delivery').length} failed deliveries`, text: 'Choose to try again or bring them back.', to: 'logistics-ndr', link: 'Review' }, { title: `${low} products low or out of stock`, text: 'Reorder before ads send more buyers.', to: 'store-inventory', link: 'See stock' }, { title: 'Festive video ad returns the least', text: 'It takes about a third of the Meta budget.', to: 'meta-campaigns', link: 'Open campaigns' }] },
+      { type: 'bars', title: 'Where the money goes', items: [...parts, ['Profit', profit(a)]].map(([n, v]) => [n, v, pct(v / sum(a, 'sales'), 0)]) }] }];
+};
+const adSection = (p, name, list) => ({ type: 'area', id: p, name, to: `${p}-summary`, body: [
+  explore(p, name, [{ id: 'sales', name: 'Sales from ads', f: total(`${p}Sales`), fmt: big, axis }, { id: 'spend', name: 'Spend', f: total(p), fmt: big, axis, better: '' }, { id: 'back', name: 'Sales per ₹1 of ads', f: (l) => sum(l, `${p}Sales`) / sum(l, p), fmt: per1 }, { id: 'clicks', name: 'Clicks', f: total(`${p}Clicks`), fmt: num }]),
+  { type: 'pairs', title: 'Campaigns: spend and sales', keys: ['Spend', 'Sales'], to: `${p}-campaigns`, items: adRows(list, p, 2).map((r) => ({ name: r.name, status: r.status, a: r.spend, b: r.sales, at: big(r.spend), bt: big(r.sales), note: `${per1(r.sales / r.spend)} back per ₹1` })) }] });
+const sections = () => {
+  const [a] = range(), v = sum(a, 'visits'), o = sum(a, 'orders'), clicks = sum(a, 'searchClicks');
+  const sent = D.orders.filter((x) => x.awb), back = (l) => l.filter((x) => ['Returning', 'Returned'].includes(x.status)).length / l.length;
+  const ring = [['Delivered', ['Delivered'], 'var(--c1)', 'logistics-shipments'], ['To ship', ['To ship'], 'var(--c3)', 'logistics-ship'], ['On the way', ['Pickup booked', 'In transit', 'Out for delivery'], 'var(--c4)', 'logistics-tracking'], ['Failed or returned', ['Failed delivery', 'Returning', 'Returned'], 'var(--c2)', 'logistics-rto']];
+  return [
+    { type: 'area', id: 'store', name: menus().find((m) => m.id === 'store').name, to: 'store-reports', body: [
+      kpis(link('store-orders', trend('Orders', total('orders'), num)), link('store-reports', trend('Average order', (l) => sum(l, 'sales') / sum(l, 'orders'), inr)), link('store-reports', trend('Returns', total('returns'), big, 'down')), link('store-inventory', kpi('Low or out of stock', String(D.products.filter((p) => p.stock < 20).length), 'products'))),
+      { type: 'two', items: [columns('Orders', 'orders', num), { type: 'bars', title: 'Best sellers, last 30 days', items: [...D.products].sort((x, y) => y.sold - x.sold).slice(0, 6).map((p) => [p.name, p.sold, num(p.sold), 'store-products']) }] }] },
+    { type: 'area', id: 'logistics', name: 'Logistics', about: 'Based on the latest 120 orders.', to: 'logistics-summary', body: [
+      { type: 'two', items: [{ type: 'ring', title: 'Where the orders are', unit: 'orders', items: ring.map(([name, s, color, to]) => ({ name, value: at(...s).length, color, to })) },
+        { type: 'bars', title: 'Returned to seller', items: [...['Cash on delivery', 'Prepaid'].map((p) => [p, sent.filter((x) => x.pay === p)]), ...['North', 'South', 'East', 'West'].map((z) => [`${z} zone`, sent.filter((x) => x.zone === z)])].map(([n, l]) => [n, l.length ? back(l) : 0, pct(l.length ? back(l) : 0), 'logistics-rto']) }] }] },
+    adSection('meta', 'Meta Ads', D.metaCampaigns), adSection('google', 'Google Ads', D.googleCampaigns),
+    { type: 'area', id: 'seo', name: 'SEO', to: 'seo-summary', body: [
+      explore('seo', 'Google search', [{ id: 'clicks', name: 'Clicks from Google', f: total('searchClicks'), fmt: num }, { id: 'views', name: 'Times shown', f: total('searchViews'), fmt: num }, { id: 'rate', name: 'Click rate', f: (l) => sum(l, 'searchClicks') / sum(l, 'searchViews'), fmt: (n) => pct(n, 2) }]),
+      { type: 'two', items: [{ type: 'bars', title: 'Clicks by keyword', items: D.seoKeywords.map((k) => [k[0], clicks * k[3] * 0.8, num(clicks * k[3] * 0.8), 'seo-keywords']) }, { type: 'bars', title: 'Clicks by page', items: D.seoPages.map((p) => [p[0], clicks * p[1] * 0.85, num(clicks * p[1] * 0.85), 'seo-pages']) }] }] },
+    { type: 'area', id: 'analytics', name: 'Analytics', to: 'analytics-traffic', body: [
+      kpis(link('analytics-traffic', trend('Visits', total('visits'), num)), link('analytics-journey', trend('Visits that buy', (l) => sum(l, 'orders') / sum(l, 'visits'), (n) => pct(n, 2))), link('analytics-returning', kpi('Returning visitors', '29%')), link('analytics-audience', kpi('On a phone', '83%'))),
+      columns('Visits', 'visits', num),
+      { type: 'two', items: [{ type: 'bars', title: 'Visits by source', items: SOURCES.map((s) => [s[0], s[1], num(v * s[1]), 'analytics-traffic']) }, { type: 'bars', title: 'From visit to purchase', items: journey(v, o).map(([n, x]) => [n, x, num(x), 'analytics-journey']) }] }] },
+  ];
+};
+
 /* ---- tabs ---- */
 export const tabs = {
   overview: { name: 'Overview', range: true, view: () => {
-    const [a] = range(), failed = at('Failed delivery').length, low = D.products.filter((p) => p.stock < 20).length, open = at('To ship').length, parts = [['Product cost', 'cost'], ['Meta and Google Ads', (d) => d.meta + d.google], ['Returns', 'returns'], ['Shipping', 'freight']].map(([n, k]) => [n, sum(a, k)]);
-    return [kpis(link('store-reports', trend('Sales', total('sales'), big)), link('store-orders', trend('Orders', total('orders'), num)), link('meta-summary', trend('Ad spend', (l) => sum(l, 'meta') + sum(l, 'google'), big, '')), trend('Profit', profit, big), link('analytics-traffic', trend('Visits', total('visits'), num))),
-      chart('Sales and profit by day', axis, ['Sales', 'sales', 'var(--c1)'], ['Profit', (d) => Math.max(0, profit([d])), 'var(--c2)']),
-      { type: 'two', items: [{ type: 'todo', title: 'Needs attention', items: [{ title: `${open} orders to ship`, text: 'Book a pickup for these first.', to: 'logistics-ship', link: 'Ship orders' }, { title: `${failed} failed deliveries`, text: 'Choose to try again or bring them back.', to: 'logistics-ndr', link: 'Review' }, { title: `${low} products low or out of stock`, text: 'Reorder before ads send more buyers.', to: 'store-inventory', link: 'See stock' }, { title: 'Festive video ad returns the least', text: 'It takes about a third of the Meta budget.', to: 'meta-campaigns', link: 'Open campaigns' }] },
-        { type: 'bars', title: 'Where the money goes', items: [...parts, ['Profit', profit(a)]].map(([n, v]) => [n, v, pct(v / sum(a, 'sales'), 0)]) }] }];
+    const show = state.pick.show || 'all', list = sections();
+    return [{ type: 'choice', id: 'show', value: show, label: 'Sections to show', items: [['all', 'Everything'], ...list.map((x) => [x.id, x.name])] },
+      ...(show === 'all' ? headline() : []), ...list.filter((x) => show === 'all' || x.id === show)];
   } },
 
   'store-orders': { name: 'Orders', about: 'The latest 120 orders.', view: () => [orderTable(D.orders, [C.id, C.date, C.who, C.city, C.item, C.pay, C.amount, C.st], { filter: { label: 'All statuses', value: (o) => o.status }, download: true })] },
@@ -116,9 +163,9 @@ export const tabs = {
   'seo-health': { name: 'Site health', view: () => [kpis(kpi('Pages checked', '71'), kpi('On Google', '64'), kpi('Issues', '7')), { type: 'table', cols: [col('Issue', (i) => i[0], { kind: 'strong' }), count('Pages', (i) => i[1]), col('Why it matters', (i) => i[2]), col('Fix', (i) => i[3])], rows: [['Missing description', 4, 'Google picks its own text', 'Write one or two sentences per page'], ['Slow on phones', 2, 'Visitors leave before it loads', 'Compress the large images'], ['Broken link', 1, 'Leads to an empty page', 'Point the menu to the new collection']] }] },
 
   'analytics-live': { name: 'Realtime', about: 'Sample of the last 30 minutes. It does not update in this prototype.', view: () => [kpis(kpi('People on the site', '46'), kpi('On a phone', '83%'), kpi('Added to cart', '5'), kpi('Bought', '1')), { type: 'two', items: [{ type: 'bars', title: 'Pages open now', items: [['Home', 15, '15'], ['Stoneware mug set', 12, '12'], ['Linen collection', 9, '9'], ['Brass table lamp', 6, '6'], ['Cart', 4, '4']] }, { type: 'bars', title: 'Cities', items: [['Mumbai', 13, '13'], ['Bengaluru', 11, '11'], ['Delhi', 10, '10'], ['Pune', 7, '7'], ['Others', 5, '5']] }] }] },
-  'analytics-traffic': { name: 'Traffic sources', range: true, view: () => { const [a] = range(), v = sum(a, 'visits'), o = sum(a, 'orders'); return [kpis(trend('Visits', total('visits'), num), trend('Visits that buy', (l) => sum(l, 'orders') / sum(l, 'visits'), (n) => pct(n, 2))), { type: 'table', cols: [col('Source', (s) => s[0], { kind: 'strong' }), count('Visits', (s) => v * s[1]), count('Share', (s) => s[1], (n) => pct(n, 0)), count('Orders', (s) => o * s[2]), count('Visits that buy', (s) => (o * s[2]) / (v * s[1]), (n) => pct(n, 2))], rows: [['Meta Ads', 0.38, 0.33], ['Google search', 0.21, 0.22], ['Google Ads', 0.17, 0.21], ['Direct', 0.14, 0.17], ['Instagram', 0.1, 0.07]] }]; } },
+  'analytics-traffic': { name: 'Traffic sources', range: true, view: () => { const [a] = range(), v = sum(a, 'visits'), o = sum(a, 'orders'); return [kpis(trend('Visits', total('visits'), num), trend('Visits that buy', (l) => sum(l, 'orders') / sum(l, 'visits'), (n) => pct(n, 2))), { type: 'table', cols: [col('Source', (s) => s[0], { kind: 'strong' }), count('Visits', (s) => v * s[1]), count('Share', (s) => s[1], (n) => pct(n, 0)), count('Orders', (s) => o * s[2]), count('Visits that buy', (s) => (o * s[2]) / (v * s[1]), (n) => pct(n, 2))], rows: SOURCES }]; } },
   'analytics-pages': { name: 'Pages', title: 'Most visited pages', range: true, view: () => { const v = sum(range()[0], 'visits'); return [{ type: 'table', cols: [col('Page', (p) => p[0], { kind: 'strong' }), count('Views', (p) => v * p[1]), col('Average time', (p) => p[2]), count('Leave from here', (p) => p[3], (n) => pct(n, 0))], rows: [['Home', 0.61, '0:41', 0.34], ['Stoneware mug set', 0.38, '1:12', 0.41], ['Linen collection', 0.29, '0:56', 0.29], ['Brass table lamp', 0.21, '1:24', 0.46], ['Checkout', 0.055, '2:08', 0.52]] }]; } },
-  'analytics-journey': { name: 'Purchase journey', range: true, view: () => { const [a] = range(), v = sum(a, 'visits'), o = sum(a, 'orders'), s = [['Visited', v], ['Viewed a product', v * 0.52], ['Added to cart', v * 0.094], ['Started checkout', v * 0.055], ['Bought', o]]; return [kpis(trend('Visits that buy', (l) => sum(l, 'orders') / sum(l, 'visits'), (n) => pct(n, 2)), kpi('Leave at checkout', pct(1 - o / (v * 0.055), 0), 'started but did not pay')), { type: 'bars', title: 'From visit to purchase', items: s.map(([n, x]) => [n, x, num(x)]) }]; } },
+  'analytics-journey': { name: 'Purchase journey', range: true, view: () => { const [a] = range(), v = sum(a, 'visits'), o = sum(a, 'orders'), s = journey(v, o); return [kpis(trend('Visits that buy', (l) => sum(l, 'orders') / sum(l, 'visits'), (n) => pct(n, 2)), kpi('Leave at checkout', pct(1 - o / (v * 0.055), 0), 'started but did not pay')), { type: 'bars', title: 'From visit to purchase', items: s.map(([n, x]) => [n, x, num(x)]) }]; } },
   'analytics-products': { name: 'Product sales', about: 'Last 30 days.', view: () => [{ type: 'table', rows: [...D.products].sort((a, b) => b.sold * b.price - a.sold * a.price), download: true, cols: [col('Product', (p) => p.name, { kind: 'strong' }), col('Type', (p) => p.type), count('Units', (p) => p.sold), money('Sales', (p) => p.sold * p.price), money('Margin', (p) => p.sold * (p.price - p.cost))] }] },
   'analytics-audience': { name: 'Audience', view: () => [{ type: 'two', items: [['Age', [['18 to 24', 0.17], ['25 to 34', 0.41], ['35 to 44', 0.26], ['45 and over', 0.16]]], ['Device', [['Phone', 0.83], ['Computer', 0.14], ['Tablet', 0.03]]], ['City', [['Mumbai', 0.19], ['Bengaluru', 0.17], ['Delhi', 0.16], ['Pune', 0.11], ['Others', 0.37]]], ['Language', [['English', 0.72], ['Hindi', 0.2], ['Others', 0.08]]]].map(([title, l]) => ({ type: 'bars', title, items: l.map(([n, v]) => [n, v, pct(v, 0)]) })) }] },
   'analytics-returning': { name: 'Returning visitors', view: () => [kpis(kpi('New visitors', '71%'), kpi('Returning visitors', '29%'), kpi('Orders from returning', '44%')), { type: 'bars', title: 'Visitors who come back after', items: [['1 day', 0.082, '8.2%'], ['7 days', 0.051, '5.1%'], ['14 days', 0.034, '3.4%'], ['30 days', 0.021, '2.1%']] }] },
