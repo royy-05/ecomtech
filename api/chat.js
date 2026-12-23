@@ -1,9 +1,9 @@
 // Vercel Function. Keeps the Gemini key on the server and streams the reply to the browser
 // as one JSON object per line: {text}, {sources, suggestions}, {notice} or {error}.
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-// Less thinking means faster answers. Only Gemini 3 and later accept this setting.
-const THINKING = /^gemini-([3-9]|\d\d)/.test(MODEL) && { generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } };
+// Tried in order. Gemini is sometimes too busy to answer, and then the next model takes over.
+const MODELS = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'])];
+const WAIT = 10_000; // how long one model gets to start answering
 // Free keys may refuse Google Search. After a refusal, skip it for a while so replies don't wait for a second try.
 const SEARCH_PAUSE = 10 * 60 * 1000;
 let searchOffUntil = 0;
@@ -39,18 +39,51 @@ RULES
 const line = (o) => new TextEncoder().encode(JSON.stringify(o) + '\n');
 const fail = (status, error) => Response.json({ error }, { status });
 
-function callGemini(contents, search, signal) {
-  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:streamGenerateContent?alt=sse`, {
-    method: 'POST',
-    signal,
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: `${SYSTEM}\nToday is ${new Date().toDateString()}.` }] },
-      contents,
-      ...THINKING,
-      ...(search && { tools: [{ google_search: {} }] }),
-    }),
-  });
+// Resolves to Gemini's response, or to { status } alone if it was too slow to start or could not be reached.
+async function callGemini(model, contents, search, signal) {
+  const slow = new AbortController(), timer = setTimeout(() => slow.abort(), WAIT);
+  try {
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      signal: AbortSignal.any([signal, slow.signal]),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: `${SYSTEM}\nToday is ${new Date().toDateString()}.` }] },
+        contents,
+        // Less thinking means faster answers. Only Gemini 3 and later accept this setting.
+        ...(/^gemini-([3-9]|\d\d)/.test(model) && { generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } }),
+        ...(search && { tools: [{ google_search: {} }] }),
+      }),
+    });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    return { ok: false, status: slow.signal.aborted ? 504 : 502, text: async () => e.message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function askGemini(contents, signal) {
+  let res, busy, models = MODELS;
+  const attempt = async (model, search) => {
+    res = await callGemini(model, contents, search, signal);
+    if (!res.ok) console.error('Gemini', model, search ? 'with search:' : 'without search:', res.status, (await res.text()).slice(0, 300));
+    return res.ok;
+  };
+  if (Date.now() > searchOffUntil) {
+    if (await attempt(MODELS[0], true)) return { res, searching: true };
+    // Free keys may not include Google Search. Answer without it, and tell the person.
+    if ([400, 403, 429].includes(res.status)) searchOffUntil = Date.now() + SEARCH_PAUSE;
+    // The first model is too busy, so go straight to the next.
+    if (res.status >= 500) models = MODELS.slice(1);
+  }
+  for (const model of models) {
+    if (await attempt(model, false)) break;
+    if (res.status === 429 || res.status >= 500) busy = res.status;
+    // A wrong key fails the same way on every model. A missing or busy model does not.
+    else if (res.status !== 404) break;
+  }
+  return { res, searching: false, status: res.status === 404 && busy ? busy : res.status };
 }
 
 // Checks what the browser sent and converts it to Gemini's format. Returns null if it is not usable.
@@ -74,8 +107,8 @@ function toContents(messages) {
 function explain(status) {
   if (status === 429) return 'Gemini’s usage limit has been reached. Wait a minute and try again, or check the limits on your Gemini key.';
   if (status === 400 || status === 401 || status === 403) return 'Gemini rejected the request. Check that GEMINI_API_KEY is correct and active.';
-  if (status === 404) return `Gemini doesn’t offer the model “${MODEL}” to this key. Set GEMINI_MODEL to one it does.`;
-  return 'Gemini is not responding right now. Try again in a moment.';
+  if (status === 404) return `Gemini doesn’t offer the model “${MODELS[0]}” to this key. Set GEMINI_MODEL to one it does.`;
+  return 'Gemini is very busy right now. Wait a few seconds and try again.';
 }
 
 export default {
@@ -92,24 +125,8 @@ export default {
     const contents = toContents(body?.messages);
     if (!contents) return fail(400, `Send a message of up to ${MAX_CHARS} characters.`);
 
-    let res, searching = Date.now() > searchOffUntil;
-    try {
-      res = await callGemini(contents, searching, request.signal);
-      // Free Gemini keys may not include Google Search. Answer without it, and tell the person.
-      if (searching && [400, 403, 429].includes(res.status)) {
-        console.error('Gemini with search:', res.status, (await res.text()).slice(0, 500));
-        searching = false;
-        res = await callGemini(contents, false, request.signal);
-        if (res.ok) searchOffUntil = Date.now() + SEARCH_PAUSE;
-      }
-    } catch (e) {
-      console.error('Gemini request failed:', e.message);
-      return fail(502, explain(0));
-    }
-    if (!res.ok) {
-      console.error('Gemini:', res.status, (await res.text()).slice(0, 500));
-      return fail(502, explain(res.status));
-    }
+    const { res, searching, status } = await askGemini(contents, request.signal);
+    if (!res.ok) return fail(502, explain(status));
 
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     const stream = new ReadableStream({
