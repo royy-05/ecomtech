@@ -6,6 +6,7 @@ A start page with three modules: an AI advisor chat powered by Gemini, a dashboa
 
 1. Go to https://vercel.com/new and import this repository. Keep the framework as "Other" and leave the build settings empty.
 2. Under Environment Variables, add `GEMINI_API_KEY` with your key. Don't put the key in any file.
+   Once the key has billing, you can also add `GEMINI_SEARCH` with the value `on` for answers that use live Google Search.
 3. Press Deploy. If you add or change the key later, redeploy.
 
 Anyone with the site's address can use the chat, and that uses your key. Set a spending limit on the key before you share the address.

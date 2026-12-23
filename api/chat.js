@@ -3,7 +3,10 @@
 
 // Tried in order. Gemini is sometimes too busy to answer, and then the next model takes over.
 const MODELS = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'])];
-const WAIT = 8_000; // how long one model gets to start answering
+const WAIT = 15_000; // how long one model gets to start answering
+const PATIENCE = 2_500; // how long to wait before also asking the next model
+// Live Google Search needs a Gemini key with billing. Set GEMINI_SEARCH=on in Vercel once it has that.
+const SEARCH = process.env.GEMINI_SEARCH === 'on';
 // Free keys may refuse Google Search. After a refusal, skip it for a while so replies don't wait for a second try.
 const SEARCH_PAUSE = 10 * 60 * 1000;
 let searchOffUntil = 0;
@@ -59,39 +62,46 @@ async function callGemini(model, contents, search, signal) {
       }),
     });
   } catch (e) {
-    if (signal.aborted) throw e;
     return { ok: false, status: slow.signal.aborted ? 504 : 502, text: async () => e.message };
   } finally {
     clearTimeout(timer);
   }
 }
 
+// Asks one model. If it stays silent for a moment, asks the next one too, and uses whichever starts first.
 async function askGemini(contents, signal) {
   const isBusy = (m) => Date.now() < (busyUntil.get(m) || 0);
-  let models = [...MODELS.filter((m) => !isBusy(m)), ...MODELS.filter(isBusy)];
-  const first = models[0];
-  let res, busy;
-  const attempt = async (model, search) => {
-    res = await callGemini(model, contents, search, signal);
-    if (!res.ok) console.error('Gemini', model, search ? 'with search:' : 'without search:', res.status, (await res.text()).slice(0, 300));
-    if (res.ok) busyUntil.delete(model);
-    else if (res.status >= 500) busyUntil.set(model, Date.now() + BUSY_PAUSE);
-    return res.ok;
-  };
-  if (Date.now() > searchOffUntil) {
-    if (await attempt(first, true)) return { res, searching: true };
-    // Free keys may not include Google Search. Answer without it, and tell the person.
-    if ([400, 403, 429].includes(res.status)) searchOffUntil = Date.now() + SEARCH_PAUSE;
-    // The first model is too busy, so go straight to the next.
-    if (res.status >= 500) models = models.slice(1);
-  }
-  for (const model of models) {
-    if (await attempt(model, false)) break;
-    if (res.status === 429 || res.status >= 500) busy = res.status;
-    // A wrong key fails the same way on every model. A missing or busy model does not.
-    else if (res.status !== 404) break;
-  }
-  return { res, searching: false, status: res.status === 404 && busy ? busy : res.status };
+  const models = [...MODELS.filter((m) => !isBusy(m)), ...MODELS.filter(isBusy)];
+  const searchNow = SEARCH && Date.now() > searchOffUntil;
+  // Answers with a search start later, so they get longer before another attempt begins.
+  const queue = [...(searchNow ? [{ model: models[0], search: true, patience: WAIT }] : []), ...models.map((model) => ({ model, search: false, patience: PATIENCE }))];
+  return new Promise((resolve, reject) => {
+    const running = new Map();
+    let timer, done = false, failure = 502;
+    const finish = (result) => { done = true; clearTimeout(timer); running.forEach((stop) => stop.abort()); resolve(result); };
+    const next = async () => {
+      clearTimeout(timer);
+      const task = queue.shift();
+      if (!task) return running.size || done ? undefined : finish({ res: null, searching: false, status: failure });
+      const stop = new AbortController();
+      running.set(task, stop);
+      timer = setTimeout(() => { busyUntil.set(task.model, Date.now() + BUSY_PAUSE); next(); }, task.patience);
+      const res = await callGemini(task.model, contents, task.search, AbortSignal.any([signal, stop.signal]));
+      running.delete(task);
+      if (done) return;
+      if (res.ok) return finish({ res, searching: task.search });
+      console.error('Gemini', task.model, task.search ? 'with search:' : 'without search:', res.status, (await res.text()).slice(0, 300));
+      if (done) return;
+      if (res.status >= 500) busyUntil.set(task.model, Date.now() + BUSY_PAUSE);
+      if (task.search) searchOffUntil = Date.now() + SEARCH_PAUSE;
+      // A wrong key fails the same way on every model, so stop there.
+      else if ([400, 401, 403].includes(res.status)) return finish({ res: null, searching: false, status: res.status });
+      if (res.status !== 404 || failure === 502) failure = res.status;
+      next();
+    };
+    signal.addEventListener('abort', () => { if (!done) { done = true; clearTimeout(timer); reject(signal.reason); } }, { once: true });
+    next().catch(reject);
+  });
 }
 
 // Checks what the browser sent and converts it to Gemini's format. Returns null if it is not usable.
@@ -134,7 +144,7 @@ export default {
     if (!contents) return fail(400, `Send a message of up to ${MAX_CHARS} characters.`);
 
     const { res, searching, status } = await askGemini(contents, request.signal);
-    if (!res.ok) return fail(502, explain(status));
+    if (!res) return fail(502, explain(status));
 
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     const stream = new ReadableStream({
