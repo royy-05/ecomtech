@@ -6,12 +6,23 @@ const KEY = 'ecomtech.chats', LEADS = 'ecomtech.leads';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is full or blocked; the chat still works */ } };
 
-const START = [
-  ['Review my brand', 'Score it and find what to fix', 'I have an existing brand and I want a brand analysis.'],
-  ['Start a new brand', 'I have money but no idea yet', 'I don’t have a brand yet. I want to start one and need help choosing what to sell.'],
-  ['Find my competitors', 'See who I’m up against', 'I have a brand and want to know who my competitors are.'],
-  ['Find products to sell', 'Trending categories and costs', 'Which product categories and products are good to start selling online in India right now?'],
-];
+const START = {
+  'I have a brand': [
+    ['Review my brand', 'See what works and what to fix', 'I have an existing brand and I want a brand analysis.'],
+    ['Find my competitors', 'See who I’m up against', 'I have a brand and want to know who my competitors are.'],
+    ['Get more sales', 'More orders from the same visitors', 'I have a brand but sales are low. Help me find out why.'],
+    ['Cut returned orders', 'Fewer failed cash deliveries', 'I have a brand and too many cash on delivery orders come back. What should I do?'],
+  ],
+  'I want to start one': [
+    ['Choose what to sell', 'Match a category to my budget', 'I don’t have a brand yet. I want to start one and need help choosing what to sell.'],
+    ['See product ideas', 'With rough costs and risks', 'I don’t have a brand yet. Which products are good to start selling online in India?'],
+    ['Try dropshipping', 'Sell without holding stock', 'I don’t have a brand yet. I want to start with dropshipping. Is it right for me?'],
+    ['Plan my budget', 'Stock, website and ads', 'I don’t have a brand yet. How should I split my budget between stock, website and ads?'],
+  ],
+};
+let side = Object.keys(START)[0];
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const COPY = 'M9 9h10v11H9zM5 15V4h10', AGAIN = 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5';
 
 let chats = read(KEY), id = null, reply = null; // reply: the answer being streamed, if any
 const current = () => chats.find((c) => c.id === id);
@@ -36,7 +47,7 @@ function leadForm(m) {
 function aiHtml(m, last) {
   const live = m === reply?.m, { body, options, contact } = split(m.text);
   let h = body ? `<div class="md">${markdown(body)}</div>` : '';
-  if (live) return h || '<span class="dots" role="status" aria-label="Thinking"><i></i><i></i><i></i></span>';
+  if (live) return h || '<span class="dots" role="status" aria-label="Thinking"><i></i><i></i><i></i></span><span class="slow">Still working. Longer answers can take a few seconds.</span>';
   if (m.notice) h += `<p class="notice">${esc(m.notice)}</p>`;
   if (m.sources?.length) h += `<details><summary>${m.sources.length} ${m.sources.length === 1 ? 'source' : 'sources'}</summary><ul>${m.sources.filter((s) => /^https?:/.test(s.url)).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a></li>`).join('')}</ul></details>`;
   // Google asks sites that use its search to show these suggestions. The frame runs no scripts.
@@ -44,7 +55,7 @@ function aiHtml(m, last) {
   if (contact) h += leadForm(m);
   if (m.error) h += `<div class="err" role="alert"><span>${esc(m.error)}</span>${last ? '<button data-retry>Try again</button>' : ''}</div>`;
   else if (last && options.length) h += `<div class="opts">${options.map((o) => `<button data-say="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  if (body) h += `<div class="acts"><button data-copy>Copy</button>${last && !m.error ? '<button data-retry>Try again</button>' : ''}</div>`;
+  if (body) h += `<div class="acts"><button data-copy>${icon(COPY)}<span>Copy</span></button>${last && !m.error ? `<button data-retry>${icon(AGAIN)}<span>Try again</span></button>` : ''}</div>`;
   return h;
 }
 
@@ -53,7 +64,7 @@ function draw() {
   $('#title').textContent = c?.title || 'New chat';
   $('#thread').innerHTML = msgs.length
     ? msgs.map((m, i) => (m.role === 'user' ? `<div class="user">${esc(m.text)}</div>` : `<div class="ai" data-i="${i}">${aiHtml(m, i === msgs.length - 1)}</div>`)).join('')
-    : `<div class="hello"><h1>What are you building?</h1><div class="start">${START.map(([a, b, c2]) => `<button data-say="${esc(c2)}"><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>`;
+    : `<div class="hello"><h1>What are you building?</h1><div class="pickside" role="group" aria-label="Where you are">${Object.keys(START).map((s) => `<button data-side="${s}" aria-pressed="${s === side}">${s}</button>`).join('')}</div><div class="start">${START[side].map(([a, b, c2]) => `<button data-say="${esc(c2)}"><b>${a}</b><span>${b}</span></button>`).join('')}</div></div>`;
   $('#list').innerHTML = chats.length
     ? chats.map((x) => `<li class="${x.id === id ? 'on' : ''}"><button data-open="${x.id}">${esc(x.title)}</button><button class="icon" data-del="${x.id}" aria-label="Delete chat ${esc(x.title)}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></li>`).join('')
     : '<li class="none">Your chats will show here.</li>';
@@ -141,6 +152,9 @@ $('#msg').addEventListener('input', size);
 $('#msg').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); say(e.target.value); } });
 $('#form').addEventListener('submit', (e) => { e.preventDefault(); reply ? reply.ctl.abort() : say($('#msg').value); });
 $('#new').onclick = () => open(null);
+$('#down').onclick = down;
+const far = () => { const s = $('#scroll'); $('#down').hidden = s.scrollHeight - s.scrollTop - s.clientHeight < 160; };
+$('#scroll').addEventListener('scroll', far, { passive: true });
 $('#menu').onclick = () => menu(true);
 $('#hide').onclick = $('#veil').onclick = () => menu(false);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
@@ -150,9 +164,10 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const d = b.dataset, c = current(), m = c?.messages[b.closest('.ai')?.dataset.i];
   if (d.say) say(d.say);
+  else if (d.side) { side = d.side; draw(); $(`[data-side="${side}"]`).focus(); }
   else if (d.open) open(d.open);
   else if (d.del) { if (d.del === id) { reply?.ctl.abort(); id = null; } chats = chats.filter((x) => x.id !== d.del); save(); draw(); }
-  else if ('copy' in d) { try { await navigator.clipboard.writeText(split(m.text).body); b.textContent = 'Copied'; } catch { b.textContent = 'Could not copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 1600); }
+  else if ('copy' in d) { try { await navigator.clipboard.writeText(split(m.text).body); b.lastChild.textContent = 'Copied'; } catch { b.lastChild.textContent = 'Could not copy'; } setTimeout(() => { b.lastChild.textContent = 'Copy'; }, 1600); }
   else if ('retry' in d && !reply) { c.messages.pop(); answer(c); }
 });
 document.addEventListener('submit', (e) => {
@@ -171,4 +186,6 @@ document.addEventListener('submit', (e) => {
 });
 
 draw();
+// A question typed on the start page arrives here.
+try { const q = sessionStorage.getItem('ecomtech.ask'); sessionStorage.removeItem('ecomtech.ask'); if (q) say(q); } catch { /* start with an empty chat */ }
 if (matchMedia('(pointer:fine)').matches) $('#msg').focus();

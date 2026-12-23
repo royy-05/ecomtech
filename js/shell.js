@@ -15,6 +15,7 @@ const ICONS = {
 let route = 'overview', expanded = '', tables = {}, charts = [];
 
 /* ---- building blocks the tabs return ---- */
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const toneOf = { Delivered: 'good', Active: 'good', Refunded: 'good', Recovered: 'good', Accepted: 'good', Paid: 'good', Indexed: 'good', 'In stock': 'good', Working: 'good', 'Failed delivery': 'bad', Returned: 'bad', 'Out of stock': 'bad', 'Not indexed': 'bad', 'In transit': 'info', 'Out for delivery': 'info', 'Pickup booked': 'info', Upcoming: 'info', 'To ship': 'warn', Returning: 'warn', Open: 'warn', Requested: 'warn', 'Low stock': 'warn', Disputed: 'warn', New: 'warn', Client: 'good', Live: 'good', Done: 'good', Healthy: 'good', Received: 'good', Overdue: 'bad', 'At risk': 'bad', Blocked: 'bad', Contacted: 'info', 'Proposal sent': 'info', Building: 'info', Design: 'info', Testing: 'info', Due: 'warn', 'Needs a look': 'warn', 'To do': 'warn', 'In progress': 'info', 'Finding supplier': 'warn', 'Samples ordered': 'info', Confirmed: 'good', 'Not connected': 'warn' };
 const cell = (c, r) => {
   const v = c.value(r);
@@ -23,8 +24,8 @@ const cell = (c, r) => {
 };
 const block = {
   note: (b) => `<p class="note">${esc(b.text)}</p>`,
-  kpis: (b) => `<dl class="kpis">${b.items.map((k) => `<div><dt>${esc(k.label)}</dt><dd class="num">${esc(k.value)}</dd><span class="${k.tone || ''}">${esc(k.sub || '')}</span></div>`).join('')}</dl>`,
-  chart: (b) => { charts.push(b); return `<section><h2>${esc(b.title)}</h2>${b.series.length > 1 ? `<div class="key">${b.series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}<div class="chart" data-chart="${charts.length - 1}"></div></section>`; },
+  kpis: (b) => `<dl class="kpis">${b.items.map((k) => `<div><dt>${k.to ? `<a href="#${k.to}">${esc(k.label)}</a>` : esc(k.label)}</dt><dd class="num">${esc(k.value)}</dd><span class="${k.tone || ''}">${esc(k.sub || '')}</span></div>`).join('')}</dl>`,
+  chart: (b) => { charts.push(b); return `<section><h2>${esc(b.title)}</h2>${b.series.length > 1 ? `<div class="key">${b.series.map((s, i) => `<button data-series="${charts.length - 1}:${i}" aria-pressed="true"><i style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')}</div>` : ''}<div class="chart" data-chart="${charts.length - 1}"></div></section>`; },
   bars: (b) => { const max = b.max || Math.max(...b.items.map((x) => x[1])); return `<section><h2>${esc(b.title)}</h2>${b.items.map(([l, v, t]) => `<div class="bar"><span>${esc(l)}</span><div><i style="width:${Math.max(0, (v / max) * 100)}%"></i></div><span class="num">${esc(t)}</span></div>`).join('')}</section>`; },
   todo: (b) => `<section><h2>${esc(b.title)}</h2><ul class="todo">${b.items.map((t) => `<li><div><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>${t.to ? `<a href="#${t.to}">${esc(t.link)}</a>` : ''}</li>`).join('')}</ul></section>`,
   two: (b) => `<div class="two">${b.items.map(html).join('')}</div>`,
@@ -33,7 +34,9 @@ const block = {
     const id = Object.keys(tables).length, old = state.tables[`${route}/${id}`];
     tables[id] = { ...b, q: '', f: 'All', sort: null, page: 0, ...old, key: `${route}/${id}` };
     const t = tables[id], opts = b.filter && ['All', ...new Set(b.rows.map(b.filter.value))];
-    return `<section>${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${b.search || opts || b.download ? `<div class="tools">${b.search ? `<input type="search" id="q-${id}" data-q="${id}" value="${esc(t.q)}" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}">` : ''}${opts ? `<select id="fl-${id}" data-f="${id}" aria-label="${esc(b.filter.label)}">${opts.map((o) => `<option${o === t.f ? ' selected' : ''} value="${esc(o)}">${o === 'All' ? esc(b.filter.label) : esc(o)}</option>`).join('')}</select>` : ''}${b.download ? `<button class="btn alt" data-csv="${id}">Download CSV</button>` : ''}</div>` : ''}<div data-table="${id}"></div></section>`;
+    if (opts && !opts.includes(t.f)) t.f = 'All';
+    const many = (o) => (o === 'All' ? b.rows.length : b.rows.filter((r) => b.filter.value(r) === o).length);
+    return `<section>${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${b.search || opts || b.download ? `<div class="tools">${b.search ? `<input type="search" id="q-${id}" data-q="${id}" value="${esc(t.q)}" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}">` : ''}${b.download ? `<button class="btn alt" data-csv="${id}">${svg('M12 4v11M7 11l5 5 5-5M5 20h14')}Download CSV</button>` : ''}</div>` : ''}${opts && b.rows.length ? `<div class="chips" role="group" aria-label="Filter">${opts.map((o) => `<button data-f="${id}" data-v="${esc(o)}" aria-pressed="${o === t.f}">${esc(o)}<span class="num">${many(o)}</span></button>`).join('')}</div>` : ''}<div data-table="${id}"></div></section>`;
   },
 };
 const html = (b) => block[b.type](b);
@@ -41,7 +44,7 @@ const html = (b) => block[b.type](b);
 function visible(t) {
   const q = t.q.toLowerCase();
   let rows = t.rows.map((r, i) => [r, i]).filter(([r]) => (t.f === 'All' || !t.filter || t.filter.value(r) === t.f) && (!q || t.cols.some((c) => String(c.value(r)).toLowerCase().includes(q))));
-  if (t.sort) { const c = t.cols[t.sort.col], key = c.sort || c.value; rows = rows.sort(([a], [b]) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * t.sort.dir; }); }
+  if (t.sort && t.cols[t.sort.col]) { const c = t.cols[t.sort.col], key = c.sort || c.value; rows = rows.sort(([a], [b]) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * t.sort.dir; }); }
   return rows;
 }
 const SIZE = 12;
@@ -50,10 +53,10 @@ function drawTable(id) {
   t.page = Math.min(t.page, pages - 1);
   state.tables[t.key] = { q: t.q, f: t.f, sort: t.sort, page: t.page };
   const el = $(`[data-table="${id}"]`), rows = all.slice(t.page * SIZE, t.page * SIZE + SIZE);
-  el.innerHTML = !all.length ? `<p class="empty">${t.rows.length ? 'Nothing matches. Change the search or filter.' : esc(t.empty || 'Nothing here right now.')}</p>` : `<div class="scroll"><table><thead><tr>${t.cols.map((c, i) => `<th class="${c.right ? 'r' : ''}" aria-sort="${t.sort?.col === i ? (t.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-sort="${id}:${i}">${esc(c.label)}${t.sort?.col === i ? (t.sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}${t.actions ? '<th><span class="mute">Action</span></th>' : ''}</tr></thead><tbody>${rows.map(([r, i]) => `<tr${t.open ? ` data-row="${id}:${i}" tabindex="0"` : ''}>${t.cols.map((c) => `<td class="${c.right ? 'r' : ''}">${cell(c, r)}</td>`).join('')}${t.actions ? `<td><div class="act">${t.actions(r).map((a, j) => `<button class="link" data-act="${id}:${i}:${j}">${esc(a.label)}</button>`).join('')}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>${pages > 1 ? `<div class="pages"><span>${t.page * SIZE + 1} to ${Math.min(all.length, (t.page + 1) * SIZE)} of ${all.length}</span><div><button class="btn alt" data-page="${id}:-1"${t.page ? '' : ' disabled'}>Previous</button><button class="btn alt" data-page="${id}:1"${t.page < pages - 1 ? '' : ' disabled'}>Next</button></div></div>` : ''}`;
+  el.innerHTML = !all.length ? `<div class="empty">${t.rows.length ? `<p>Nothing matches your search.</p><button class="btn alt" data-clear="${id}">Clear search and filters</button>` : `<p>${esc(t.empty || 'Nothing here right now.')}</p>`}</div>` : `<label class="sortby">Sort by <select data-sortby="${id}"><option value="">Default</option>${t.cols.map((c, i) => `<option value="${i}"${t.sort?.col === i ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label><div class="scroll"><table><thead><tr>${t.cols.map((c, i) => `<th class="${c.right ? 'r' : ''}" aria-sort="${t.sort?.col === i ? (t.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-sort="${id}:${i}">${esc(c.label)}${t.sort?.col === i ? svg(t.sort.dir > 0 ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6') : ''}</button></th>`).join('')}${t.actions ? '<th><span class="mute">Action</span></th>' : ''}</tr></thead><tbody>${rows.map(([r, i]) => `<tr${t.open ? ` data-row="${id}:${i}" tabindex="0"` : ''}>${t.cols.map((c) => `<td data-l="${esc(c.label)}" class="${c.right ? 'r' : ''}">${cell(c, r)}</td>`).join('')}${t.actions ? `<td class="acts"><div class="act">${t.actions(r).map((a, j) => `<button class="link" data-act="${id}:${i}:${j}">${esc(a.label)}</button>`).join('')}</div></td>` : ''}</tr>`).join('')}</tbody></table></div>${pages > 1 ? `<div class="pages"><span>${t.page * SIZE + 1} to ${Math.min(all.length, (t.page + 1) * SIZE)} of ${all.length}</span><div><button class="btn alt" data-page="${id}:-1"${t.page ? '' : ' disabled'}>${svg('M15 6l-6 6 6 6')}Previous</button><button class="btn alt" data-page="${id}:1"${t.page < pages - 1 ? '' : ' disabled'}>Next${svg('M9 6l6 6-6 6')}</button></div></div>` : ''}`;
 }
 function csv(t) {
-  const q = (v) => { const s = String(v); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; };
+  const q = (v) => { const s = String(v).replaceAll('\u00a0', ' '); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; };
   const text = [t.cols.map((c) => q(c.label)), ...visible(t).map(([r]) => t.cols.map((c) => q(c.value(r))))].map((r) => r.join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv' }));
@@ -69,6 +72,13 @@ function drawNav() {
     const on = expanded === m.id;
     return `<button data-menu="${m.id}" aria-expanded="${on}">${icon}${esc(m.name)}<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>${on ? `<ul>${m.tabs.map((t) => `<li><a href="#${t}"${t === route ? ' aria-current="page"' : ''}>${esc(tabs[t].name)}</a></li>`).join('')}</ul>` : ''}`;
   }).join('');
+  // Phones and tablets: main sections along the bottom, the section's own tabs across the top.
+  const list = menus(), here = list.find((m) => m.tabs?.includes(route)), main = list.slice(0, 4);
+  $('#dock').innerHTML = `${main.map((m) => `<a href="#${m.tabs ? m.tabs[0] : m.id}"${m.id === route || m === here ? ' aria-current="page"' : ''}>${svg(ICONS[m.id])}${esc(m.name)}</a>`).join('')}<button data-more${main.includes(here) || route === 'overview' ? '' : ' aria-current="page"'}>${svg('M4 7h16M4 12h16M4 17h16')}Menu</button>`;
+  $('#subtabs').innerHTML = here ? here.tabs.map((t) => `<a href="#${t}"${t === route ? ' aria-current="page"' : ''}>${esc(tabs[t].name)}</a>`).join('') : '';
+  $('#subtabs').hidden = !here;
+  const now = $('#subtabs [aria-current]');
+  if (now) $('#subtabs').scrollLeft = now.offsetLeft - 16;
 }
 const sizes = new ResizeObserver((list) => list.forEach(({ target, contentRect }) => { if (+target.dataset.w !== Math.round(contentRect.width)) { target.dataset.w = Math.round(contentRect.width); lineChart(target, charts[target.dataset.chart]); } }));
 function draw() {
@@ -86,16 +96,37 @@ function go() {
   expanded = menus().find((m) => m.tabs?.includes(route))?.id || expanded;
   menu(false); drawNav(); draw(); scrollTo(0, 0);
 }
-const menu = (on) => { $('#side').classList.toggle('open', on); $('#veil').hidden = !on; };
+const menu = (on) => { if (on) $('#hide').focus?.(); $('#side').classList.toggle('open', on); $('#veil').hidden = !on; };
 let hideToast;
-const toast = (s) => { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(hideToast); hideToast = setTimeout(() => t.classList.remove('on'), 2600); };
+let undo = null;
+const toast = (s, back = null) => { const t = $('#toast'); undo = back; t.innerHTML = `<span>${esc(s)}</span>${back ? '<button data-undo>Undo</button>' : ''}`; t.classList.add('on'); clearTimeout(hideToast); hideToast = setTimeout(() => t.classList.remove('on'), back ? 6000 : 2800); };
+// Remembers a row as it is now and returns a function that puts it back.
+function snapshot(row) {
+  const copies = [row, row.src].filter(Boolean).map((x) => [x, Array.isArray(x) ? [...x] : { ...x }]);
+  return () => copies.forEach(([x, old]) => { if (Array.isArray(x)) x.splice(0, x.length, ...old); else { Object.keys(x).forEach((k) => delete x[k]); Object.assign(x, old); } });
+}
+
+/* ---- jump to any page ---- */
+let hits = [], pick = 0;
+function drawFind() {
+  const q = $('#fq').value.trim().toLowerCase();
+  hits = menus().flatMap((m) => (m.tabs || [m.id]).map((t) => ({ id: t, name: tabs[t].name, group: m.tabs ? m.name : '' }))).filter((h) => `${h.group} ${h.name}`.toLowerCase().includes(q));
+  pick = Math.max(0, Math.min(pick, hits.length - 1));
+  $('#fl').innerHTML = hits.length ? hits.map((h, i) => `<li role="option" id="hit-${i}" data-hit="${i}" aria-selected="${i === pick}">${esc(h.name)}<span>${esc(h.group)}</span></li>`).join('') : '<li class="none">No page has that name.</li>';
+  $('#fq').setAttribute('aria-activedescendant', hits.length ? `hit-${pick}` : '');
+  $(`#hit-${pick}`)?.scrollIntoView({ block: 'nearest' });
+}
+function openFind() { if ($('dialog[open]')) return; pick = 0; $('#find').showModal(); $('#fq').value = ''; drawFind(); }
+const goHit = (i) => { if (hits[i]) { $('#find').close(); location.hash = hits[i].id; } };
 function openDrawer(d) {
   $('#drawer').innerHTML = `<header><h2 id="dtitle">${esc(d.title)}</h2><button class="btn alt" data-close>Close</button></header><dl class="facts">${d.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${d.steps ? `<h3>${esc(d.stepsTitle || 'Tracking')}</h3><ol class="steps">${d.steps.map((s) => `<li class="${s.done ? 'done' : ''}"><b>${esc(s.name)}</b><p class="mute">${esc(s.when)}</p></li>`).join('')}</ol>` : ''}`;
   $('#drawer').showModal();
 }
 
 document.addEventListener('click', (e) => {
-  if (e.target === $('#drawer')) return $('#drawer').close();
+  if (e.target === $('#drawer') || e.target === $('#find')) return e.target.close();
+  const hit = e.target.closest('[data-hit]');
+  if (hit) return goHit(+hit.dataset.hit);
   const b = e.target.closest('button'), row = e.target.closest('tr[data-row]');
   if (!b) { if (row) { const [t, i] = row.dataset.row.split(':'); openDrawer(tables[t].open(tables[t].rows[i])); } return; }
   const d = b.dataset;
@@ -104,17 +135,38 @@ document.addEventListener('click', (e) => {
   else if (d.sort) { const [t, c] = d.sort.split(':').map(Number), s = tables[t].sort; tables[t].sort = { col: c, dir: s?.col === c ? -s.dir : 1 }; drawTable(t); $(`[data-sort="${d.sort}"]`).focus(); }
   else if (d.page) { const [t, n] = d.page.split(':').map(Number); tables[t].page += n; drawTable(t); }
   else if (d.csv) csv(tables[d.csv]);
-  else if (d.act) { const [t, i, j] = d.act.split(':').map(Number), r = tables[t].rows[i]; const said = tables[t].actions(r)[j].run(); draw(); if (said) toast(said); }
+  else if (d.act) {
+    const [t, i, j] = d.act.split(':').map(Number), r = tables[t].rows[i], back = snapshot(r), done = tables[t].actions(r)[j].run();
+    if (!done) return;
+    const { text, undo: own } = typeof done === 'string' ? { text: done } : done;
+    draw(); toast(text, own || back);
+  }
+  else if (d.f) { Object.assign(tables[d.f], { f: d.v, page: 0 }); drawTable(d.f); b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
+  else if (d.clear) { Object.assign(state.tables[tables[d.clear].key], { q: '', f: 'All', page: 0 }); draw(); }
+  else if (d.series) {
+    const [c, i] = d.series.split(':').map(Number), s = charts[c].series, on = s.filter((x) => !x.off);
+    if (on.length === 1 && !s[i].off) return toast('Keep at least one line showing');
+    s[i].off = !s[i].off; b.setAttribute('aria-pressed', String(!s[i].off));
+    lineChart($(`[data-chart="${c}"]`), charts[c]);
+  }
+  else if ('undo' in d) { undo?.(); undo = null; draw(); toast('Undone'); }
+  else if ('more' in d) menu(true);
+  else if ('find' in d) openFind();
   else if ('close' in d) $('#drawer').close();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('tr[data-row]')) e.target.click();
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openFind(); }
+  if (e.target.id === 'fq') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pick += e.key === 'ArrowDown' ? 1 : -1; drawFind(); }
+    if (e.key === 'Enter') { e.preventDefault(); goHit(pick); }
+  }
   if (e.key === 'Escape') menu(false);
 });
-document.addEventListener('input', (e) => { const id = e.target.dataset.q; if (id) { Object.assign(tables[id], { q: e.target.value, page: 0 }); drawTable(id); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'fq') { pick = 0; drawFind(); } const id = e.target.dataset.q; if (id) { Object.assign(tables[id], { q: e.target.value, page: 0 }); drawTable(id); } });
 document.addEventListener('change', (e) => {
-  const id = e.target.dataset.f;
-  if (id) { Object.assign(tables[id], { f: e.target.value, page: 0 }); drawTable(id); }
+  const id = e.target.dataset.sortby;
+  if (id) { tables[id].sort = e.target.value === '' ? null : { col: +e.target.value, dir: 1 }; drawTable(id); }
 });
 document.addEventListener('submit', (e) => {
   if (!('form' in e.target.dataset)) return;

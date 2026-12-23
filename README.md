@@ -20,6 +20,7 @@ Needs Node.js 22.9 or later. Copy `.env.example` to `.env`, add your key, then r
 |---|---|
 | `index.html`, `chat.html`, `dashboard.html`, `admin.html` | The pages |
 | `api/chat.js` | Talks to Gemini. The advisor's instructions are at the top |
+| `js/home.js`, `css/home.css` | The start page |
 | `js/config.js` | Your WhatsApp number for contact requests |
 | `js/tabs.js` | What each client dashboard tab shows |
 | `js/admin.js` | The admin dashboard: tabs and sample data |

@@ -2,16 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbf9f4">
 <title>AI chat | Ecomtech</title>
 <link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/chat.css">
 </head>
 <body>
 <aside id="side">
   <div class="row"><a class="brand" href="/"><img src="/icon.svg" alt="">Ecomtech</a><button class="icon" id="hide" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <button class="btn alt" id="new">New chat</button>
+  <button class="btn alt" id="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
   <h2>Chats</h2>
   <ul id="list"></ul>
   <a class="btn alt" href="/dashboard.html">Open dashboard</a>
@@ -21,6 +24,7 @@
   <header><button class="icon" id="menu" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="title">New chat</span></header>
   <div id="scroll"><div id="thread" aria-live="polite" aria-busy="false"></div></div>
   <div id="foot">
+    <button id="down" hidden aria-label="Go to the latest message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <form id="form">
       <textarea id="msg" rows="1" maxlength="6000" placeholder="Ask about your brand or what to sell" aria-label="Message"></textarea>
       <button id="send" aria-label="Send message" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>

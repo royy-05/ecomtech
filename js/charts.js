@@ -1,6 +1,7 @@
 // Line chart with a hover and keyboard readout.
 const short = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-export function lineChart(el, { series, dates, format }) {
+export function lineChart(el, { series: all, dates, format }) {
+  const series = all.filter((s) => !s.off);
   const W = el.clientWidth, H = 240, L = 58, B = 26, T = 12, n = dates.length;
   if (!W) return;
   const top = Math.max(...series.flatMap((s) => s.values)), p = 10 ** Math.floor(Math.log10(top));

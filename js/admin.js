@@ -18,7 +18,7 @@ try { own = (JSON.parse(localStorage.getItem(KEY)) || []).filter((l) => l && typ
 const saveOwn = () => { try { localStorage.setItem(KEY, JSON.stringify(own)); } catch { /* not remembered */ } };
 const mine = own.map((l) => ({ name: l.name, brand: l.brand || '', kind: l.brand ? 'Has a brand' : 'New brand', need: l.about || 'Asked for a call', phone: l.phone, when: new Date(l.at), stage: STAGES.includes(l.stage) ? l.stage : 'New', from: 'AI chat', saved: l }));
 const leads = [...mine, ...sample];
-const move = (l, stage) => { l.stage = stage; if (l.saved) { l.saved.stage = stage; saveOwn(); } return `${l.name} moved to ${stage}`; };
+const move = (l, stage) => { const old = l.stage; l.stage = stage; if (l.saved) { l.saved.stage = stage; saveOwn(); } return { text: `${l.name} moved to ${stage.toLowerCase()}`, undo: () => move(l, old) }; };
 const NEXT = { New: ['Mark contacted', 'Contacted'], Contacted: ['Mark proposal sent', 'Proposal sent'], 'Proposal sent': ['Make client', 'Client'] };
 
 /* ---- sample clients and work ---- */
@@ -45,7 +45,7 @@ const strong = (label, f) => col(label, f, { kind: 'strong' });
 const money = (label, f) => col(label, (r) => inr(f(r)), { right: true, sort: f });
 const status = (f = (r) => r.stage) => col('Status', f, { kind: 'status' });
 const when = (label, f) => col(label, (r) => date(f(r)), { sort: (r) => +f(r) });
-const kpi = (label, value, sub = '', tone = '') => ({ label, value: String(value), sub, tone });
+const kpi = (label, value, sub = '', tone = '', to = '') => ({ label, value: String(value), sub, tone, to });
 const kpis = (...items) => ({ type: 'kpis', items });
 const step = (list, said) => (r) => { const next = list[list.indexOf(r.stage) + 1]; return next ? [{ label: `Move to ${next.toLowerCase()}`, run: () => { r.stage = next; return `${said(r)}: ${next.toLowerCase()} (demo)`; } }] : []; };
 const openLead = (l) => ({ title: l.name, facts: [['Stage', l.stage], ['Phone', l.phone], ['Brand', l.brand || 'No brand yet'], ['Needs', l.need], ['Came from', l.from], ['Date', date(l.when)]], stepsTitle: 'Progress', steps: STAGES.map((s, i) => ({ name: s, done: i <= STAGES.indexOf(l.stage), when: i < STAGES.indexOf(l.stage) ? 'Done' : i === STAGES.indexOf(l.stage) ? 'Now' : 'Not yet' })) });
@@ -55,7 +55,7 @@ const roas = (c) => (c.spend ? c.ads / c.spend : 0);
 const tabs = {
   overview: { name: 'Overview', title: 'Admin overview', view: () => {
     const c = clients(), open = leads.filter((l) => l.stage !== 'Client'), fresh = leads.filter((l) => l.stage === 'New'), late = bills.filter((b) => b.stage === 'Overdue'), risk = c.filter((x) => health(x) === 'At risk'), building = sites.filter((s) => s.stage !== 'Live');
-    return [kpis(kpi('New leads', fresh.length), kpi('Open leads', open.length), kpi('Clients', c.length), kpi('Monthly fees', inr(sum(c, (x) => x.fee))), kpi('Client sales, 30 days', inr(sum(c, (x) => x.sales)))),
+    return [kpis(kpi('New leads', fresh.length, '', '', 'leads-all'), kpi('Open leads', open.length, '', '', 'leads-all'), kpi('Clients', c.length, '', '', 'clients-all'), kpi('Monthly fees', inr(sum(c, (x) => x.fee)), '', '', 'money-revenue'), kpi('Client sales, 30 days', inr(sum(c, (x) => x.sales)), '', '', 'clients-all')),
       { type: 'two', items: [{ type: 'todo', title: 'Needs attention', items: [fresh.length && { title: `${fresh.length} new ${fresh.length === 1 ? 'lead' : 'leads'} to call`, text: 'They asked for a call through the AI chat.', to: 'leads-all', link: 'Open leads' }, risk.length && { title: `${risk.length} ${risk.length === 1 ? 'client' : 'clients'} at risk`, text: risk.map((x) => x.name).join(', '), to: 'clients-health', link: 'See why' }, late.length && { title: `${inr(sum(late, (b) => b.amount))} overdue`, text: late.map((b) => b.client).join(', '), to: 'money-payments', link: 'Open payments' }, building.length && { title: `${building.length} ${building.length === 1 ? 'website' : 'websites'} in progress`, text: 'Check the ones due this week.', to: 'projects-sites', link: 'Open websites' }].filter(Boolean) },
         { type: 'bars', title: 'Leads by stage', items: STAGES.map((s) => { const n = leads.filter((l) => l.stage === s).length; return [s, n, String(n)]; }) }] },
       leadTable(leads.slice(0, 5), { title: 'Latest leads' })];

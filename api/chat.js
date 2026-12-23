@@ -3,10 +3,13 @@
 
 // Tried in order. Gemini is sometimes too busy to answer, and then the next model takes over.
 const MODELS = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'])];
-const WAIT = 10_000; // how long one model gets to start answering
+const WAIT = 8_000; // how long one model gets to start answering
 // Free keys may refuse Google Search. After a refusal, skip it for a while so replies don't wait for a second try.
 const SEARCH_PAUSE = 10 * 60 * 1000;
 let searchOffUntil = 0;
+// Models that were just too busy. They go to the back of the line for a while.
+const BUSY_PAUSE = 5 * 60 * 1000;
+const busyUntil = new Map();
 const MAX_TURNS = 30;
 const MAX_CHARS = 6000;
 
@@ -64,18 +67,23 @@ async function callGemini(model, contents, search, signal) {
 }
 
 async function askGemini(contents, signal) {
-  let res, busy, models = MODELS;
+  const isBusy = (m) => Date.now() < (busyUntil.get(m) || 0);
+  let models = [...MODELS.filter((m) => !isBusy(m)), ...MODELS.filter(isBusy)];
+  const first = models[0];
+  let res, busy;
   const attempt = async (model, search) => {
     res = await callGemini(model, contents, search, signal);
     if (!res.ok) console.error('Gemini', model, search ? 'with search:' : 'without search:', res.status, (await res.text()).slice(0, 300));
+    if (res.ok) busyUntil.delete(model);
+    else if (res.status >= 500) busyUntil.set(model, Date.now() + BUSY_PAUSE);
     return res.ok;
   };
   if (Date.now() > searchOffUntil) {
-    if (await attempt(MODELS[0], true)) return { res, searching: true };
+    if (await attempt(first, true)) return { res, searching: true };
     // Free keys may not include Google Search. Answer without it, and tell the person.
     if ([400, 403, 429].includes(res.status)) searchOffUntil = Date.now() + SEARCH_PAUSE;
     // The first model is too busy, so go straight to the next.
-    if (res.status >= 500) models = MODELS.slice(1);
+    if (res.status >= 500) models = models.slice(1);
   }
   for (const model of models) {
     if (await attempt(model, false)) break;

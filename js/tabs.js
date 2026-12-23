@@ -26,7 +26,7 @@ const col = (label, value, extra = {}) => ({ label, value, ...extra });
 const money = (label, f) => col(label, (r) => inr(f(r)), { right: true, sort: f });
 const count = (label, f, fmt = num) => col(label, (r) => fmt(f(r)), { right: true, sort: f });
 const status = (f = (r) => r.status) => col('Status', f, { kind: 'status' });
-const when = (label, f) => col(label, (r) => date(f(r)), { sort: (r) => +f(r) });
+const when = (label, f) => col(label, (r) => date(f(r)).replace(" ", "\u00a0"), { sort: (r) => +f(r) });
 const at = (...s) => D.orders.filter((o) => s.includes(o.status));
 
 const PATH = ['Order placed', 'Pickup booked', 'In transit', 'Out for delivery', 'Delivered'];
@@ -55,6 +55,7 @@ const adSummary = (p, label, list, ai) => [
   kpis(trend('Spend', total(p), big, ''), trend('Sales from ads', total(`${p}Sales`), big), trend('Sales per ₹1 of ads', (l) => sum(l, `${p}Sales`) / sum(l, p), (n) => `₹${n.toFixed(2)}`), trend('Clicks', total(`${p}Clicks`), num), trend('Cost per click', (l) => sum(l, p) / sum(l, `${p}Clicks`), (n) => `₹${n.toFixed(2)}`, 'down')),
   chart(`${label} spend and sales by day`, axis, ['Spend', p, 'var(--c2)'], ['Sales', `${p}Sales`, 'var(--c1)']),
   { type: 'bars', title: 'Sales per ₹1 by campaign', items: adRows(list, p, ai).map((r) => [r.name, r.sales / r.spend, `₹${(r.sales / r.spend).toFixed(2)}`]).sort((a, b) => b[1] - a[1]) }];
+const link = (to, k) => ({ ...k, to });
 const profit = (l) => sum(l, (d) => d.sales - d.returns - d.cost - d.freight - d.meta - d.google);
 const stockOf = (p) => (p.stock === 0 ? 'Out of stock' : p.stock < 20 ? 'Low stock' : 'In stock');
 
@@ -62,7 +63,7 @@ const stockOf = (p) => (p.stock === 0 ? 'Out of stock' : p.stock < 20 ? 'Low sto
 export const tabs = {
   overview: { name: 'Overview', range: true, view: () => {
     const [a] = range(), failed = at('Failed delivery').length, low = D.products.filter((p) => p.stock < 20).length, open = at('To ship').length, parts = [['Product cost', 'cost'], ['Meta and Google Ads', (d) => d.meta + d.google], ['Returns', 'returns'], ['Shipping', 'freight']].map(([n, k]) => [n, sum(a, k)]);
-    return [kpis(trend('Sales', total('sales'), big), trend('Orders', total('orders'), num), trend('Ad spend', (l) => sum(l, 'meta') + sum(l, 'google'), big, ''), trend('Profit', profit, big), trend('Visits', total('visits'), num)),
+    return [kpis(link('store-reports', trend('Sales', total('sales'), big)), link('store-orders', trend('Orders', total('orders'), num)), link('meta-summary', trend('Ad spend', (l) => sum(l, 'meta') + sum(l, 'google'), big, '')), trend('Profit', profit, big), link('analytics-traffic', trend('Visits', total('visits'), num))),
       chart('Sales and profit by day', axis, ['Sales', 'sales', 'var(--c1)'], ['Profit', (d) => Math.max(0, profit([d])), 'var(--c2)']),
       { type: 'two', items: [{ type: 'todo', title: 'Needs attention', items: [{ title: `${open} orders to ship`, text: 'Book a pickup for these first.', to: 'logistics-ship', link: 'Ship orders' }, { title: `${failed} failed deliveries`, text: 'Choose to try again or bring them back.', to: 'logistics-ndr', link: 'Review' }, { title: `${low} products low or out of stock`, text: 'Reorder before ads send more buyers.', to: 'store-inventory', link: 'See stock' }, { title: 'Festive video ad returns the least', text: 'It takes about a third of the Meta budget.', to: 'meta-campaigns', link: 'Open campaigns' }] },
         { type: 'bars', title: 'Where the money goes', items: [...parts, ['Profit', profit(a)]].map(([n, v]) => [n, v, pct(v / sum(a, 'sales'), 0)]) }] }];
