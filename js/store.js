@@ -27,19 +27,21 @@ export function login(email) {
 export const enter = (id) => { db.me = id; save(); };
 export const logout = () => { db.me = null; save(); };
 export function restart(u) {
-  ['type', 'stage', 'audit', 'prefs', 'pick', 'supply', 'call', 'proposal', 'build', 'growth', 'work', 'plans', 'expenses', 'seen'].forEach((k) => delete u[k]);
+  ['type', 'stage', 'audit', 'prefs', 'pick', 'supply', 'call', 'proposal', 'build', 'growth', 'work', 'plans', 'expenses', 'seen', 'source', 'launch', 'acts', 'chat', 'stopped'].forEach((k) => delete u[k]);
   u.done = {}; save();
 }
 
 /* ---- the journey ---- */
 export const STEPS = {
-  type: 'Customer type', audit: 'Brand and data audit', insight: 'AI brand intelligence', prefs: 'Budget and preferences', research: 'AI market research', pick: 'Category and products', supply: 'Supplier and packaging',
+  type: 'Customer type', audit: 'Brand and data audit', insight: 'AI brand intelligence', prefs: 'Budget and preferences', research: 'AI market research', pick: 'Category and products', supply: 'Supplier and packaging', profit: 'Profit check', source: 'Supplier', launch: 'Store and test ads',
   report: 'AI business report', call: 'Sales team consultation', proposal: 'Service proposal', build: 'Brand building and marketing',
 };
 const END = ['report', 'call', 'proposal', 'build'];
-export const path = (u) => (u?.type === 'brand' ? ['type', 'audit', 'insight', ...END] : u?.type === 'new' ? ['type', 'prefs', 'research', 'pick', 'supply', ...END] : ['type']);
+export const path = (u) => (u?.type === 'brand' ? ['type', 'audit', 'insight', ...END] : u?.type === 'new' ? ['type', 'prefs', 'research', 'pick', 'supply', ...END] : u?.type === 'drop' ? ['type', 'prefs', 'research', 'pick', 'profit', 'source', 'launch'] : ['type']);
+// Dropshippers have their own dashboard page.
+export const dashOf = (u) => (u?.type === 'drop' ? 'dropship.html' : 'dashboard.html');
 export const nextStep = (u) => path(u).find((s) => !u.done[s]) || null;
-export const brandOf = (u) => u.build?.brand || u.audit?.brand || u.prefs?.brand || `${u.name.split(' ')[0]}’s brand`;
+export const brandOf = (u) => u.build?.brand || u.audit?.brand || u.prefs?.brand || `${u.name.split(' ')[0]}’s ${u.type === 'drop' ? 'store' : 'brand'}`;
 export const categoryOf = (u) => u.pick?.category || u.audit?.category || 'home';
 
 /* ---- money ---- */

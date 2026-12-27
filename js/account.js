@@ -1,9 +1,9 @@
 // Registration and login for the prototype. Any details work, and nothing leaves this browser.
 import { esc } from './markdown.js';
-import { me, users, register, login, enter, nextStep, brandOf } from './store.js';
+import { me, users, register, login, enter, nextStep, brandOf, dashOf } from './store.js';
 
 const main = document.querySelector('#main');
-const go = (u) => { location.href = nextStep(u) ? 'journey.html' : 'dashboard.html'; };
+const go = (u) => { location.href = nextStep(u) ? 'journey.html' : dashOf(u); };
 const field = (id, label, extra = '') => `<label>${label}<input id="${id}" name="${id}" ${extra}></label>`;
 
 function draw() {

@@ -6,6 +6,7 @@ import { lineChart, columnChart } from './charts.js';
 const $ = (s) => document.querySelector(s);
 let menus, tabs, state;
 const ICONS = {
+  market: 'M4 19h16M6 15l4-5 3 3 5-7M18 6h-4M18 6v4', beat: 'M8 4h8v5a4 4 0 0 1-8 0zM8 5H5c0 3 1 4.5 3 5M16 5h3c0 3-1 4.5-3 5M12 13v4M8.5 20h7',
   finance: 'M7 5h10M7 9h10M7 5c6 0 8 1 8 4s-3 4-8 4l7 7', creators: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20c0-3.6 3-6 7-6s7 2.4 7 6', growth: 'M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3zM9.5 19h5M10.5 21.5h3', scale: 'M4 20l6-7 4 3 6-9M15 7h5v5',
   leads: 'M5 5h14v11H9l-4 4z', clients: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3 2.8 3 5.5', projects: 'M4 5h16v14H4zM4 9h16M8 13h5', money: 'M7 5h10M7 9h10M7 5c6 0 8 1 8 4s-3 4-8 4l7 7', team: 'M5 6l2 2 3-3M5 13l2 2 3-3M13 7h6M13 14h6M5 20h14',
   overview: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z', store: 'M4 9l1.5-5h13L20 9M4 9h16v2a3 3 0 0 1-5.3 1.6 3.4 3.4 0 0 1-5.4 0A3 3 0 0 1 4 11zM6 14v6h12v-6',
@@ -17,7 +18,7 @@ let route = 'overview', expanded = '', tables = {}, charts = [], doing = [];
 
 /* ---- building blocks the tabs return ---- */
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const toneOf = { Delivered: 'good', Active: 'good', Refunded: 'good', Recovered: 'good', Accepted: 'good', Paid: 'good', Indexed: 'good', 'In stock': 'good', Working: 'good', 'Failed delivery': 'bad', Returned: 'bad', 'Out of stock': 'bad', 'Not indexed': 'bad', 'In transit': 'info', 'Out for delivery': 'info', 'Pickup booked': 'info', Upcoming: 'info', 'To ship': 'warn', Returning: 'warn', Open: 'warn', Requested: 'warn', 'Low stock': 'warn', Disputed: 'warn', New: 'warn', Client: 'good', Live: 'good', Done: 'good', Healthy: 'good', Received: 'good', Overdue: 'bad', 'At risk': 'bad', Blocked: 'bad', Contacted: 'info', 'Proposal sent': 'info', Building: 'info', Design: 'info', Testing: 'info', Due: 'warn', 'Needs a look': 'warn', 'To do': 'warn', 'In progress': 'info', 'Finding supplier': 'warn', 'Samples ordered': 'info', Confirmed: 'good', 'Not connected': 'warn', Connected: 'good', Invited: 'warn', 'Content ready': 'info', Posted: 'info', Approved: 'good', Dismissed: '', Running: 'good', Ready: 'good', 'Fix first': 'bad', Booked: 'info', Sent: 'info', 'Change asked': 'warn', 'On track': 'good' };
+const toneOf = { Delivered: 'good', Active: 'good', Refunded: 'good', Recovered: 'good', Accepted: 'good', Paid: 'good', Indexed: 'good', 'In stock': 'good', Working: 'good', 'Failed delivery': 'bad', Returned: 'bad', 'Out of stock': 'bad', 'Not indexed': 'bad', 'In transit': 'info', 'Out for delivery': 'info', 'Pickup booked': 'info', Upcoming: 'info', 'To ship': 'warn', Returning: 'warn', Open: 'warn', Requested: 'warn', 'Low stock': 'warn', Disputed: 'warn', New: 'warn', Client: 'good', Live: 'good', Done: 'good', Healthy: 'good', Received: 'good', Overdue: 'bad', 'At risk': 'bad', Blocked: 'bad', Contacted: 'info', 'Proposal sent': 'info', Building: 'info', Design: 'info', Testing: 'info', Due: 'warn', 'Needs a look': 'warn', 'To do': 'warn', 'In progress': 'info', 'Finding supplier': 'warn', 'Samples ordered': 'info', Confirmed: 'good', 'Not connected': 'warn', Connected: 'good', Invited: 'warn', 'Content ready': 'info', Posted: 'info', Approved: 'good', Dismissed: '', Running: 'good', Ready: 'good', 'Fix first': 'bad', Booked: 'info', Sent: 'info', 'Change asked': 'warn', 'On track': 'good', Rising: 'good', Steady: 'info', Falling: 'bad', 'Test it': 'good', Selling: 'info', Skip: '', 'You cost more': 'warn', 'You cost less': 'good', 'Same price': 'info', 'You rank higher': 'good', 'They rank higher': 'warn', 'Taken back': '' };
 const cell = (c, r) => {
   const v = c.value(r);
   if (c.kind === 'status') return `<span class="st ${toneOf[v] || ''}">${esc(v)}</span>`;
@@ -88,7 +89,7 @@ function drawNav() {
   }).join('');
   // Phones and tablets: main sections along the bottom, the section's own tabs across the top.
   const list = menus(), here = list.find((m) => m.tabs?.includes(route)), main = list.slice(0, 4);
-  $('#dock').innerHTML = `${main.map((m) => `<a href="#${m.tabs ? m.tabs[0] : m.id}"${m.id === route || m === here ? ' aria-current="page"' : ''}>${svg(ICONS[m.id])}${esc(m.name)}</a>`).join('')}<button data-more${main.includes(here) || route === 'overview' ? '' : ' aria-current="page"'}>${svg('M4 7h16M4 12h16M4 17h16')}Menu</button>`;
+  $('#dock').innerHTML = `${main.map((m) => `<a href="#${m.tabs ? m.tabs[0] : m.id}"${m.id === route || m === here ? ' aria-current="page"' : ''}>${svg(ICONS[m.id])}${esc(m.short || m.name)}</a>`).join('')}<button data-more${main.includes(here) || route === 'overview' ? '' : ' aria-current="page"'}>${svg('M4 7h16M4 12h16M4 17h16')}Menu</button>`;
   $('#subtabs').innerHTML = here ? here.tabs.map((t) => `<a href="#${t}"${t === route ? ' aria-current="page"' : ''}>${esc(tabs[t].name)}</a>`).join('') : '';
   $('#subtabs').hidden = !here;
   const now = $('#subtabs [aria-current]');
@@ -154,7 +155,7 @@ document.addEventListener('click', (e) => {
     const [t, i, j] = d.act.split(':').map(Number), r = tables[t].rows[i], back = snapshot(r), done = tables[t].actions(r)[j].run();
     if (!done) return;
     const { text, undo: own } = typeof done === 'string' ? { text: done } : done;
-    draw(); toast(text, own || back);
+    draw(); toast(text, own === undefined ? back : own); // null means there is nothing to undo
   }
   else if (d.do) {
     const y = scrollY, done = doing[d.do]();
@@ -216,3 +217,5 @@ export function start(config) {
   go();
 }
 export const refresh = go;
+// Draws the open page again in the same place, after the assistant changed something.
+export const redraw = () => { const y = scrollY; drawNav(); draw(); scrollTo(0, y); };

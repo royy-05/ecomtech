@@ -2,10 +2,11 @@
 // The growth engine is a set of simple rules over the sample data. It is not a real AI.
 import * as D from './data.js';
 import { me, save, watch, nextStep, STEPS, SERVICES, totals, inr, rupees } from './store.js';
+import { kinds, sync, whenDone, history, takeBack } from './actions.js';
+import { brandCard } from './market.js';
 import { creators as POOL } from './catalog.js';
 
-const guest = {}; // used when nobody is signed in, and gone after a refresh
-const mine = () => { const u = me() || guest; u.growth ||= {}; u.work ||= []; u.plans ||= {}; u.expenses ||= []; return u; };
+const { mine, owner, drop } = D;
 const sum = (l, f) => l.reduce((t, x) => t + f(x), 0);
 const last30 = () => D.days.slice(-30);
 const back = (pay) => { const l = D.orders.filter((o) => o.awb && (!pay || o.pay === pay)); return l.filter((o) => ['Returning', 'Returned'].includes(o.status)).length / l.length; };
@@ -21,8 +22,9 @@ function look() {
     if (low[2] < 0.8) add(`${key}-weak`, name, `Pause “${low[0]}” and move its budget to “${top[0]}”`, `“${low[0]}” brings back ₹${earns(low).toFixed(2)} for each ₹1. “${top[0]}” brings back ₹${earns(top).toFixed(2)}.`, [['Budget moved', `${inr(spend)} a month`], ['Sample effect', '+4% sales']], 0.04, () => { const was = low[3]; low[3] = 'Paused'; return () => { low[3] = was; }; });
   };
   weak(D.metaCampaigns, 'meta', 'Meta Ads'); weak(D.googleCampaigns, 'google', 'Google Ads');
-  D.products.map((p) => ({ p, left: Math.floor(p.stock / (p.sold / 30)) })).filter((x) => x.left < 7).sort((a, b) => a.left - b.left).slice(0, 2).forEach(({ p, left }) => {
-    const units = Math.max(10, Math.ceil((p.sold * 1.5) / 10) * 10);
+  D.products.map((p) => ({ p, left: D.daysLeft(p) })).filter((x) => x.left < 7).sort((a, b) => a.left - b.left).slice(0, 2).forEach(({ p, left }) => {
+    const units = Math.max(10, Math.ceil((p.sold * 1.5) / 10) * 10), up = Math.max(5, Math.round(p.cost * 0.08));
+    if (drop) return add(`stock-${p.id}`, 'Supplier stock', `Switch ${p.name} to a supplier with stock`, `${p.stock ? `Your supplier has ${p.stock} left, which is about ${Math.max(1, left)} ${left > 1 ? 'days' : 'day'} of orders` : 'Your supplier has none left'}. Another supplier has ${units} ready.`, [['Extra cost', `${inr(up)} an order`], ['Sample effect', '+3% sales']], 0.03, () => { p.stock += units; p.cost += up; return () => { p.stock -= units; p.cost -= up; }; });
     add(`stock-${p.id}`, 'Inventory', `Reorder ${units} units of ${p.name}`, p.stock ? `${p.stock} left, and about ${Math.max(1, Math.round(p.sold / 30))} sell each day. Stock runs out in ${left <= 1 ? 'about a day' : `about ${left} days`}.` : `It is out of stock, and ${p.sold} sold in the last 30 days.`, [['Cost', inr(units * p.cost)], ['Sample effect', '+3% sales']], 0.03, () => { p.stock += units; return () => { p.stock -= units; }; });
   });
   const cod = back('Cash on delivery'), pre = back('Prepaid');
@@ -43,18 +45,32 @@ const planLift = () => sum(PLANS.filter((p) => mine().plans[p.id]), (p) => p.lif
 // Puts the page's sample data in line with what was approved, dismissed or started.
 function apply() {
   const u = mine();
+  sync();
   IDEAS.forEach((x) => { const on = u.growth[x.id] === 'Approved'; if (on && !undoIdea[x.id]) undoIdea[x.id] = x.run(); else if (!on && undoIdea[x.id]) { undoIdea[x.id](); delete undoIdea[x.id]; } });
   D.lift(planLift() + ideaLift(), u.plans.ads ? 0.25 : 0);
 }
-const keep = () => { save(); apply(); };
-export const openIdeas = () => IDEAS.filter((x) => !mine().growth[x.id]).length;
+const keep = () => { apply(); save(); };
+whenDone(keep);
+// Someone may have fixed the problem another way, such as in the chat. Then there is nothing left to suggest.
+const solved = (x) => (x.id.endsWith('-weak') ? (x.id === 'meta-weak' ? D.metaCampaigns : D.googleCampaigns).some((c) => c[3] === 'Paused' && x.title.startsWith(`Pause “${c[0]}”`)) : x.id.startsWith('stock-') ? D.daysLeft(D.products.find((p) => `stock-${p.id}` === x.id)) >= 7 : x.id === 'carts' ? !D.checkouts.some((c) => c.status === 'Open') : false);
+export const waiting = () => IDEAS.filter((x) => !mine().growth[x.id] && !solved(x));
+export const openIdeas = () => waiting().length;
+// The assistant can approve a suggestion or start a plan. Both are kept on the account, so there is nothing to repeat after a refresh.
+kinds.idea = {
+  show: ({ id }) => { const x = IDEAS.find((i) => i.id === id); return x ? { title: x.title, text: x.text, facts: x.facts, done: x.creator ? `Approved. You can invite ${POOL.find((c) => c.id === x.creator).name} next.` : 'Approved and done. The sample effect shows in your last 7 days.', to: 'growth-done', link: 'See your decisions', next: x.creator ? [`Invite ${POOL.find((c) => c.id === x.creator).name}`] : [] } : null; },
+  run: ({ id }, first) => { if (first) mine().growth[id] = 'Approved'; return () => { delete mine().growth[id]; }; },
+};
+kinds.plan = {
+  show: ({ id }) => { const p = PLANS.find((x) => x.id === id), bad = checks().filter((c) => p.needs.includes(c.id) && !c.ok); return { title: `Start the plan: ${p.name}`, text: p.text, facts: [['Setup cost', p.cost ? inr(p.cost) : 'None'], ['Takes', `${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'}`], ['Sample effect', `+${pc(p.lift)} sales`]], warn: bad.length ? `Better to fix first: ${bad.map((x) => x.name.toLowerCase()).join(' and ')}.` : '', done: `${p.name} is running. Its sample effect shows on your overview.`, to: 'scale-plans', link: 'See growth plans' }; },
+  run: ({ id }, first) => { if (first) mine().plans[id] = new Date().toISOString(); return () => { delete mine().plans[id]; }; },
+};
 
 /* ---- scaling ---- */
-const PLANS = [
-  { id: 'products', name: 'Add new products', text: 'Launch 4 products that go with your best seller.', lift: 0.08, weeks: 6, cost: 60000, needs: ['profit'] },
+export const PLANS = [
+  { id: 'products', ...(drop ? { name: 'Test five new products', text: 'Run small test ads on five products and keep the winners.', weeks: 2, cost: 15000 } : { name: 'Add new products', text: 'Launch 4 products that go with your best seller.', weeks: 6, cost: 60000 }), lift: 0.08, needs: ['profit'] },
   { id: 'cities', name: 'Reach more cities', text: 'Aim ads and faster delivery at 20 smaller cities.', lift: 0.06, weeks: 3, cost: 30000, needs: ['returns'] },
   { id: 'market', name: 'Sell on Amazon and Flipkart', text: 'List your best products where more buyers search.', lift: 0.14, weeks: 5, cost: 45000, needs: ['stock', 'profit'] },
-  { id: 'bulk', name: 'Take bulk and gifting orders', text: 'A page and price list for offices, weddings and shops.', lift: 0.09, weeks: 4, cost: 20000, needs: ['stock'] },
+  { id: 'bulk', ...(drop ? { name: 'Buy your winner in bulk', text: 'Order your best seller in bulk, pay less for each one and deliver faster.' } : { name: 'Take bulk and gifting orders', text: 'A page and price list for offices, weddings and shops.' }), lift: 0.09, weeks: 4, cost: drop ? 40000 : 20000, needs: ['stock'] },
   { id: 'ads', name: 'Raise the ad budget by 25%', text: 'Spend more on the campaigns that already work.', lift: 0.11, weeks: 1, cost: 0, needs: ['ads', 'stock'] },
   { id: 'abroad', name: 'Sell outside India', text: 'Start with the UAE and the US, prepaid orders only.', lift: 0.05, weeks: 10, cost: 90000, needs: ['profit', 'returns'] },
 ];
@@ -70,7 +86,8 @@ function checks() {
 }
 
 export const welcome = () => {
-  const u = me(), step = u && nextStep(u), out = [];
+  const u = owner(), step = u && nextStep(u), out = [];
+  if (!u && me()) out.push({ type: 'note', text: `This is a sample ${drop ? 'dropshipping store' : 'brand'}. Your own dashboard is on the other page.`, to: drop ? 'dashboard.html' : 'dropship.html', link: 'Open my dashboard' });
   if (step) out.push({ type: 'note', text: `Your setup isn’t finished. Next: ${STEPS[step]}. This dashboard shows how it will look.`, to: 'journey.html', link: 'Continue setup' });
   const n = planLift() + ideaLift();
   if (n) out.push({ type: 'note', text: `Sample effect: approved suggestions and growth plans add ${pc(n)} to sales in the last 7 days.`, to: '#scale-plans', link: 'See plans' });
@@ -81,7 +98,8 @@ export const creatorArea = () => {
   return { type: 'area', id: 'creators', name: 'Creator pool', about: w.length ? '' : 'Nobody is invited yet.', to: 'creators-find', body: [{ type: 'kpis', items: [k('Invites', w.length), k('In progress', w.filter((x) => x.stage !== 'Paid').length), k('Live posts', live.length), k('Sample sales from posts', inr(sum(live, (x) => x.sales)))] }] };
 };
 export const billing = () => {
-  const p = me()?.proposal;
+  const p = owner()?.proposal;
+  if (drop) return [{ type: 'note', text: 'Dropshippers don’t need a service proposal, so there is nothing to pay here in this demo.' }];
   if (p?.status !== 'Accepted') return [{ type: 'note', text: 'Your plan shows here once a proposal is accepted.', to: 'journey.html', link: 'Open your setup' }];
   const t = totals(p), s = (label, f) => ({ label, value: f });
   return [{ type: 'kpis', items: [{ label: 'Monthly fee', value: inr(t.month) }, { label: 'One-time setup', value: inr(t.once) }, { label: 'Discount', value: `${p.off || 0}%` }] },
@@ -129,12 +147,13 @@ export function more(h) {
       actions: (w) => { const next = CONTENT[CONTENT.indexOf(w.stage) + 1]; return next ? [{ label: { Accepted: 'Mark accepted', 'Content ready': 'Content received', Posted: 'Mark posted', Paid: 'Pay creator' }[next], run: () => { const was = { ...w }; w.stage = next; if (next === 'Posted') { w.views = Math.round(w.followers * (0.25 + w.react / 40)); w.sales = Math.round(w.views * 0.0012 * D.products.find((p) => p.name === w.product)?.price || w.fee * 2); } keep(); return { text: `${w.name}: ${next.toLowerCase()} (demo)`, undo: () => { Object.keys(w).forEach((k) => delete w[k]); Object.assign(w, was); keep(); } }; } }] : []; } }] },
     'creators-results': { name: 'Results', about: 'Sample views and sales from posts that are live.', view: () => { const l = mine().work.filter((w) => w.sales); return l.length ? [kpis(kpi('Posts', String(l.length)), kpi('Views', num(sum(l, (w) => w.views))), kpi('Sales', inr(sum(l, (w) => w.sales))), kpi('Sales per ₹1 of fees', `₹${(sum(l, (w) => w.sales) / sum(l, (w) => w.fee)).toFixed(2)}`)), { type: 'pairs', title: 'Fee and sales by creator', keys: ['Fee', 'Sales'], to: 'creators-work', items: l.map((w) => ({ name: w.name, status: w.stage, a: w.fee, b: w.sales, at: inr(w.fee), bt: inr(w.sales), note: w.product })) }] : [{ type: 'note', text: 'Results show here after a post goes live.', to: '#creators-work', link: 'Open work in progress' }]; } },
 
-    'growth-next': { name: 'Suggestions', title: 'What to do next', about: 'Found by simple rules that read your sample store, ads, delivery, search and creator numbers.', view: () => { const u = mine(), l = IDEAS.filter((x) => !u.growth[x.id]); return [kpis(kpi('Waiting for you', String(l.length)), kpi('Approved', String(IDEAS.filter((x) => u.growth[x.id] === 'Approved').length)), kpi('Sample effect so far', ideaLift() ? `+${pc(ideaLift())} sales` : 'None yet')),
+    'growth-next': { name: 'Suggestions', title: 'What to do next', about: 'Found by simple rules that read your sample store, ads, delivery, search and creator numbers.', view: () => { const u = mine(), l = waiting(); return [kpis(kpi('Waiting for you', String(l.length)), kpi('Approved', String(IDEAS.filter((x) => u.growth[x.id] === 'Approved').length)), kpi('Sample effect so far', ideaLift() ? `+${pc(ideaLift())} sales` : 'None yet')),
       { type: 'cards', empty: 'You have answered every suggestion.', items: l.map((x) => ({ ...x, actions: [{ label: 'Approve', run: act(x, 'Approved') }, { label: 'Dismiss', run: act(x, 'Dismissed') }] })) }]; } },
+    'growth-log': { name: 'AI action log', about: 'Everything your AI manager did after you approved it.', view: () => [{ type: 'table', rows: history(), empty: 'Nothing yet. Ask your AI manager to do something, such as shipping today’s orders.', cols: [col('When', (a) => new Date(a.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), { sort: (a) => a.at }), strong('Action', (a) => a.title), status((a) => (a.undone ? 'Taken back' : 'Done'))], actions: (a) => (a.undone ? [] : [{ label: 'Undo', run: () => { const bad = takeBack(a.id); return { text: bad || `Undone: ${a.title}`, undo: null }; } }]) }] },
     'growth-done': { name: 'Your decisions', view: () => { const u = mine(); return [{ type: 'cards', empty: 'Nothing approved or dismissed yet.', items: IDEAS.filter((x) => u.growth[x.id]).map((x) => ({ ...x, status: u.growth[x.id], actions: [{ label: 'Take back', quiet: true, run: act(x, '') }] })) }]; } },
 
     'scale-ready': { name: 'Are you ready?', about: 'Growing a business that has problems makes the problems bigger. These five should be right first.', view: () => { const c = checks(), ok = c.filter((x) => x.ok).length; return [{ type: 'note', text: ok === c.length ? 'All five checks are right. You can start any plan.' : `${ok} of ${c.length} checks are right. Fix the others, or choose a plan that doesn’t depend on them.`, to: '#scale-plans', link: 'See growth plans' }, { type: 'table', rows: c, cols: [strong('Check', (x) => x.name), col('Now', (x) => x.now), col('Aim for', (x) => x.want), status((x) => (x.ok ? 'Ready' : 'Fix first'))], actions: (x) => (x.ok ? [] : [{ label: 'Open', run: () => { location.hash = x.fix; } }]) }]; } },
-    'scale-plans': { name: 'Growth plans', about: 'Start a plan and its sample effect shows on your overview.', view: () => { const c = checks(), u = mine(); return [{ type: 'cards', items: PLANS.map((p) => { const bad = c.filter((x) => p.needs.includes(x.id) && !x.ok), on = u.plans[p.id]; return { from: `Takes about ${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'}`, title: p.name, text: bad.length && !on ? `${p.text} Fix first: ${bad.map((x) => x.name.toLowerCase()).join(' and ')}.` : p.text, status: on ? 'Running' : bad.length ? 'Fix first' : 'Ready', facts: [['Setup cost', p.cost ? inr(p.cost) : 'None'], ['Sample effect', `+${pc(p.lift)} sales`]],
+    'scale-plans': { name: 'Growth plans', about: 'Start a plan and its sample effect shows on your overview.', view: () => { const c = checks(), u = mine(); return [...brandCard(), { type: 'cards', items: PLANS.map((p) => { const bad = c.filter((x) => p.needs.includes(x.id) && !x.ok), on = u.plans[p.id]; return { from: `Takes about ${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'}`, title: p.name, text: bad.length && !on ? `${p.text} Fix first: ${bad.map((x) => x.name.toLowerCase()).join(' and ')}.` : p.text, status: on ? 'Running' : bad.length ? 'Fix first' : 'Ready', facts: [['Setup cost', p.cost ? inr(p.cost) : 'None'], ['Sample effect', `+${pc(p.lift)} sales`]],
       actions: [{ label: on ? 'Stop plan' : bad.length ? 'Start anyway' : 'Start plan', quiet: on || bad.length > 0, run: () => { const flip = () => { if (u.plans[p.id]) delete u.plans[p.id]; else u.plans[p.id] = new Date().toISOString(); keep(); }; flip(); return { text: `${p.name}: ${u.plans[p.id] ? 'started' : 'stopped'} (demo)`, undo: flip }; } }] }; }) }]; } },
     'scale-forecast': { name: 'Forecast', about: 'A simple estimate from sample data, not a promise.', view: () => {
       const speed = { Careful: 0.5, Expected: 1, Ambitious: 1.5 }, pace = state.pick.pace || 'Expected', base = sum(D.days.slice(-37, -7), (d) => d.sales), now = new Date(), months = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1)), on = (planLift() + ideaLift()) * speed[pace];
@@ -144,7 +163,7 @@ export function more(h) {
         { type: 'chart', title: 'Monthly sales', by: 'month', format: axis, dates: months, series: [{ name: 'With plans', color: 'var(--c1)', values: withIt }, { name: 'No plans', color: 'var(--c2)', values: plain, dash: true }] }];
     }, submit: (f) => { state.pick.pace = f.pace; } },
 
-    'settings-profile': { name: 'Your account', view: () => { const u = me(); return u ? [{ type: 'form', button: 'Save', fields: [{ id: 'name', label: 'Name', value: u.name, size: 24 }, { id: 'email', label: 'Email', value: u.email, size: 28 }, { id: 'phone', label: 'Phone', value: u.phone || '' }] }, { type: 'note', text: 'To change your brand, budget or products, go back to your setup.', to: 'journey.html#type', link: 'Open your setup' }] : [{ type: 'note', text: 'Nobody is signed in, so this is the sample brand.', to: 'account.html', link: 'Create an account' }]; },
-      submit: (f) => { const u = me(); if (!f.name.trim() || !f.email.trim()) return 'Enter a name and an email'; Object.assign(u, { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() }); save(); return 'Saved in this browser'; } },
+    'settings-profile': { name: 'Your account', view: () => { const u = owner(); return u ? [{ type: 'form', button: 'Save', fields: [{ id: 'name', label: 'Name', value: u.name, size: 24 }, { id: 'email', label: 'Email', value: u.email, size: 28 }, { id: 'phone', label: 'Phone', value: u.phone || '' }] }, { type: 'note', text: 'To change your brand, budget or products, go back to your setup.', to: 'journey.html#type', link: 'Open your setup' }] : [{ type: 'note', text: `This is the sample ${drop ? 'store' : 'brand'}.`, to: me() ? 'journey.html' : 'account.html', link: me() ? 'Open your setup' : 'Create an account' }]; },
+      submit: (f) => { const u = owner(); if (!f.name.trim() || !f.email.trim()) return 'Enter a name and an email'; Object.assign(u, { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() }); save(); return 'Saved in this browser'; } },
   };
 }
