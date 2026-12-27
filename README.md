@@ -1,6 +1,17 @@
 # Ecomtech
 
-A start page with three modules: an AI advisor chat powered by Gemini, a dashboard for each client, and an admin dashboard for the Ecomtech team. Plain HTML, CSS and JavaScript, plus one small Vercel Function that keeps the Gemini key private.
+A clickable prototype of the full Ecomtech journey, in plain HTML, CSS and JavaScript. It needs no backend: everything a visitor enters stays in their own browser. The AI chat can also use live Gemini answers through one small Vercel Function.
+
+## The journey
+
+1. **Register or log in.** Any details work. The password is never saved.
+2. **Choose a customer type.**
+   - Existing brand: brand and data audit, then AI brand intelligence.
+   - New entrepreneur: budget and preferences, AI market research, category and products, supplier and packaging.
+3. **AI business report**, sales consultation, service proposal, brand building.
+4. **Dashboard:** store, logistics, finance, ads, SEO, analytics, creator pool, AI growth engine and scaling. Its sample data follows the customer's brand, category and sales.
+
+To show it quickly, choose "Fill every step" in the setup menu. "Start again" clears that account's answers. The admin dashboard shows the same customers, calls and proposals in the same browser.
 
 ## Put it on Vercel
 
@@ -19,7 +30,12 @@ Needs Node.js 22.9 or later. Copy `.env.example` to `.env`, add your key, then r
 
 | File | What it does |
 |---|---|
-| `index.html`, `chat.html`, `dashboard.html`, `admin.html` | The pages |
+| `index.html`, `account.html`, `journey.html`, `chat.html`, `dashboard.html`, `admin.html` | The pages |
+| `js/store.js` | Accounts and answers saved in the browser, the list of steps, services and sample prices |
+| `js/catalog.js` | Sample categories, products, suppliers and creators |
+| `js/journey.js`, `css/journey.css` | Every setup step |
+| `js/more.js` | Finance, creator pool, growth engine and scaling tabs |
+| `js/demo-chat.js` | Prepared chat answers, used when Gemini is not connected |
 | `api/chat.js` | Talks to Gemini. The advisor's instructions are at the top |
 | `js/home.js`, `css/home.css` | The start page |
 | `js/config.js` | Your WhatsApp number for contact requests |
@@ -30,4 +46,8 @@ Needs Node.js 22.9 or later. Copy `.env.example` to `.env`, add your key, then r
 
 ## What is real and what is sample
 
-The chat gives live Gemini answers. Both dashboards use sample data, and their buttons change only what is on the screen. Contact requests stay in the visitor's browser, so the admin dashboard shows only requests made in the same browser. The admin dashboard has no login yet: add one, and a database, before it holds real leads.
+Only the chat can be real, and only when `GEMINI_API_KEY` is set. Without it, the chat gives prepared answers marked as demo answers.
+
+The other "AI" steps don't use AI. They are sums and simple rules over what the visitor entered and sample data. No website is opened, no account is connected, nobody is called and no payment is taken. Prices, suppliers, creators and market figures are samples.
+
+There is no real login. Anyone with the link can open every page, including the admin dashboard, but they see only what was entered in their own browser. Add a login and a database before it holds real customers.

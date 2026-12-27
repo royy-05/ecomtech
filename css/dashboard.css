@@ -81,3 +81,9 @@ a.bar,.pair{color:inherit;text-decoration:none;border-radius:8px;margin-inline:-
 @media(pointer:coarse){a.bar{min-height:44px}}
 @media(max-width:1180px){.pick button{padding-inline:12px}.pick strong{font-size:19px;white-space:nowrap}}
 @media(max-width:640px){.pick button{padding:12px 14px}.pick button:last-child:nth-child(odd){grid-column:1/-1}.area>header h2{font-size:20px}.ring{justify-content:center}}
+/* Suggestions and growth plans */
+.note a{font-weight:600;white-space:nowrap}.cards{border-bottom:1px solid var(--line)}.cards li{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,210px) auto;gap:12px 28px;align-items:center;border-top:1px solid var(--line);padding:18px 0}.cards h3{font-size:17px;margin:3px 0 4px}.cards p{color:var(--mute);max-width:62ch}.cards .from{font-size:14px;font-weight:600;color:var(--warn)}.cards .from .st{margin-left:6px}.cards dl{display:grid;gap:6px}.cards dt{font-size:13.5px;color:var(--mute)}.cards dd{font-weight:600}.cards .do{display:flex;gap:8px}
+.who{color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;text-decoration:none}.who:hover{color:var(--forest)}
+#side>.links{display:grid;gap:8px}
+@media(max-width:1180px){.cards li{grid-template-columns:minmax(0,1fr)}.cards dl{grid-template-columns:1fr 1fr}.cards .do{justify-content:flex-start}}
+@media(max-width:640px){.cards .do .btn{flex:1}#bar .who{display:none}.form label:has(#f-brief),.form label:has(#f-email){flex-basis:100%}}
