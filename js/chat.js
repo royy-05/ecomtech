@@ -1,5 +1,6 @@
 import { markdown, esc } from './markdown.js';
 import { WHATSAPP } from './config.js';
+import { demoAnswer } from './demo-chat.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'ecomtech.chats', LEADS = 'ecomtech.leads';
@@ -107,7 +108,9 @@ async function answer(chat) {
     paint();
   };
   try {
-    const res = await fetch('/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history }) });
+    const res = await fetch('api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history }) });
+    // No function (404, 405, 501) or no Gemini key (503): answer from the prepared demo replies.
+    if ([404, 405, 501, 503].includes(res.status)) { await new Promise((r) => setTimeout(r, 700)); ctl.signal.throwIfAborted(); take(JSON.stringify(demoAnswer(history.at(-1).text))); reply = null; save(); draw(); down(); return; }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'The AI could not be reached. Try again in a moment.');
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';

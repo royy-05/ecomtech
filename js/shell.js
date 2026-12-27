@@ -6,24 +6,27 @@ import { lineChart, columnChart } from './charts.js';
 const $ = (s) => document.querySelector(s);
 let menus, tabs, state;
 const ICONS = {
+  finance: 'M7 5h10M7 9h10M7 5c6 0 8 1 8 4s-3 4-8 4l7 7', creators: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20c0-3.6 3-6 7-6s7 2.4 7 6', growth: 'M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3zM9.5 19h5M10.5 21.5h3', scale: 'M4 20l6-7 4 3 6-9M15 7h5v5',
   leads: 'M5 5h14v11H9l-4 4z', clients: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3 2.8 3 5.5', projects: 'M4 5h16v14H4zM4 9h16M8 13h5', money: 'M7 5h10M7 9h10M7 5c6 0 8 1 8 4s-3 4-8 4l7 7', team: 'M5 6l2 2 3-3M5 13l2 2 3-3M13 7h6M13 14h6M5 20h14',
   overview: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z', store: 'M4 9l1.5-5h13L20 9M4 9h16v2a3 3 0 0 1-5.3 1.6 3.4 3.4 0 0 1-5.4 0A3 3 0 0 1 4 11zM6 14v6h12v-6',
   logistics: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7.5 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM17.5 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z', meta: 'M4 10v4h3l8 5V5L7 10zM18.5 9a4 4 0 0 1 0 6',
   google: 'M12 3l2.6 6L21 9.6l-4.8 4.2L17.6 20 12 16.7 6.4 20l1.4-6.2L3 9.6 9.4 9z', seo: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21', analytics: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   settings: 'M5 7h9M18 7h1M5 17h1M10 17h9M16 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 };
-let route = 'overview', expanded = '', tables = {}, charts = [];
+let route = 'overview', expanded = '', tables = {}, charts = [], doing = [];
 
 /* ---- building blocks the tabs return ---- */
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const toneOf = { Delivered: 'good', Active: 'good', Refunded: 'good', Recovered: 'good', Accepted: 'good', Paid: 'good', Indexed: 'good', 'In stock': 'good', Working: 'good', 'Failed delivery': 'bad', Returned: 'bad', 'Out of stock': 'bad', 'Not indexed': 'bad', 'In transit': 'info', 'Out for delivery': 'info', 'Pickup booked': 'info', Upcoming: 'info', 'To ship': 'warn', Returning: 'warn', Open: 'warn', Requested: 'warn', 'Low stock': 'warn', Disputed: 'warn', New: 'warn', Client: 'good', Live: 'good', Done: 'good', Healthy: 'good', Received: 'good', Overdue: 'bad', 'At risk': 'bad', Blocked: 'bad', Contacted: 'info', 'Proposal sent': 'info', Building: 'info', Design: 'info', Testing: 'info', Due: 'warn', 'Needs a look': 'warn', 'To do': 'warn', 'In progress': 'info', 'Finding supplier': 'warn', 'Samples ordered': 'info', Confirmed: 'good', 'Not connected': 'warn' };
+const toneOf = { Delivered: 'good', Active: 'good', Refunded: 'good', Recovered: 'good', Accepted: 'good', Paid: 'good', Indexed: 'good', 'In stock': 'good', Working: 'good', 'Failed delivery': 'bad', Returned: 'bad', 'Out of stock': 'bad', 'Not indexed': 'bad', 'In transit': 'info', 'Out for delivery': 'info', 'Pickup booked': 'info', Upcoming: 'info', 'To ship': 'warn', Returning: 'warn', Open: 'warn', Requested: 'warn', 'Low stock': 'warn', Disputed: 'warn', New: 'warn', Client: 'good', Live: 'good', Done: 'good', Healthy: 'good', Received: 'good', Overdue: 'bad', 'At risk': 'bad', Blocked: 'bad', Contacted: 'info', 'Proposal sent': 'info', Building: 'info', Design: 'info', Testing: 'info', Due: 'warn', 'Needs a look': 'warn', 'To do': 'warn', 'In progress': 'info', 'Finding supplier': 'warn', 'Samples ordered': 'info', Confirmed: 'good', 'Not connected': 'warn', Connected: 'good', Invited: 'warn', 'Content ready': 'info', Posted: 'info', Approved: 'good', Dismissed: '', Running: 'good', Ready: 'good', 'Fix first': 'bad', Booked: 'info', Sent: 'info', 'Change asked': 'warn', 'On track': 'good' };
 const cell = (c, r) => {
   const v = c.value(r);
   if (c.kind === 'status') return `<span class="st ${toneOf[v] || ''}">${esc(v)}</span>`;
   return c.kind === 'strong' ? `<b>${esc(v)}</b>` : esc(v);
 };
 const block = {
-  note: (b) => `<p class="note">${esc(b.text)}</p>`,
+  note: (b) => `<div class="note">${esc(b.text)}${b.to ? ` <a href="${esc(b.to)}">${esc(b.link)}</a>` : ''}</div>`,
+  // Suggestions and plans: a heading, the facts behind it and buttons.
+  cards: (b) => `<section>${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${b.items.length ? `<ul class="cards">${b.items.map((x) => `<li><div><p class="from">${esc(x.from)}${x.status ? ` <span class="st ${toneOf[x.status] || ''}">${esc(x.status)}</span>` : ''}</p><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></div><dl>${x.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="do">${x.actions.map((a, i) => `<button class="btn${i || a.quiet ? ' alt' : ''}" data-do="${doing.push(a.run) - 1}">${esc(a.label)}</button>`).join('')}</div></li>`).join('')}</ul>` : `<p class="empty">${esc(b.empty)}</p>`}</section>`,
   kpis: (b) => `<dl class="kpis">${b.items.map((k) => `<div><dt>${k.to ? `<a href="#${k.to}">${esc(k.label)}</a>` : esc(k.label)}</dt><dd class="num">${esc(k.value)}</dd><span class="${k.tone || ''}">${esc(k.sub || '')}</span></div>`).join('')}</dl>`,
   chart: (b) => { charts.push(b); return `<section><h2>${esc(b.title)}</h2>${b.series.length > 1 ? `<div class="key">${b.series.map((s, i) => `<button data-series="${charts.length - 1}:${i}" aria-pressed="true"><i style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')}</div>` : ''}<div class="chart" data-chart="${charts.length - 1}"></div></section>`; },
   columns: (b) => { charts.push(b); return `<section><h2>${esc(b.title)}</h2><div class="chart" data-chart="${charts.length - 1}"></div></section>`; },
@@ -40,7 +43,7 @@ const block = {
   bars: (b) => { const max = b.max || Math.max(...b.items.map((x) => x[1])); return `<section><h2>${esc(b.title)}</h2>${b.items.map(([l, v, t, to]) => { const tag = to ? 'a' : 'div'; return `<${tag} class="bar"${to ? ` href="#${to}"` : ''}><span>${esc(l)}</span><div><i style="width:${Math.max(0, (v / max) * 100)}%"></i></div><span class="num">${esc(t)}</span></${tag}>`; }).join('')}</section>`; },
   todo: (b) => `<section><h2>${esc(b.title)}</h2><ul class="todo">${b.items.map((t) => `<li><div><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>${t.to ? `<a href="#${t.to}">${esc(t.link)}</a>` : ''}</li>`).join('')}</ul></section>`,
   two: (b) => `<div class="two">${b.items.map(html).join('')}</div>`,
-  form: (b) => `<form class="form" data-form>${b.fields.map((f) => `<label>${esc(f.label)}${f.options ? `<select id="f-${f.id}" name="${f.id}">${f.options.map((o) => `<option${o === f.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input id="f-${f.id}" name="${f.id}" value="${esc(f.value)}" inputmode="${f.mode || 'text'}" size="12">`}</label>`).join('')}<button class="btn">${esc(b.button)}</button></form>`,
+  form: (b) => `<form class="form" data-form${b.live ? ' data-live' : ''}>${b.fields.map((f) => `<label>${esc(f.label)}${f.options ? `<select id="f-${f.id}" name="${f.id}">${f.options.map((o) => `<option${o === f.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input id="f-${f.id}" name="${f.id}" value="${esc(f.value)}" inputmode="${f.mode || 'text'}" size="${f.size || 12}">`}</label>`).join('')}${b.live ? '' : `<button class="btn">${esc(b.button)}</button>`}</form>`,
   table: (b) => {
     const id = Object.keys(tables).length, old = state.tables[`${route}/${id}`];
     tables[id] = { ...b, q: '', f: 'All', sort: null, page: 0, ...old, key: `${route}/${id}` };
@@ -94,7 +97,7 @@ function drawNav() {
 const sizes = new ResizeObserver((list) => list.forEach(({ target, contentRect }) => { if (+target.dataset.w !== Math.round(contentRect.width)) { target.dataset.w = Math.round(contentRect.width); const c = charts[target.dataset.chart]; (c.type === 'columns' ? columnChart : lineChart)(target, c); } }));
 function draw() {
   const t = tabs[route];
-  tables = {}; charts = []; sizes.disconnect();
+  tables = {}; charts = []; doing = []; sizes.disconnect();
   const body = t.view().map(html).join('');
   $('#main').innerHTML = `<div class="head"><div><h1>${esc(t.title || t.name)}</h1>${t.about ? `<p>${esc(typeof t.about === 'function' ? t.about() : t.about)}</p>` : ''}</div><div class="right">${t.range ? `<div class="seg" role="group" aria-label="Date range">${[7, 30, 90].map((r) => `<button data-range="${r}" aria-pressed="${state.range === r}">${r} days</button>`).join('')}</div>` : ''}</div></div>${body}`;
   Object.keys(tables).forEach(drawTable);
@@ -153,6 +156,11 @@ document.addEventListener('click', (e) => {
     const { text, undo: own } = typeof done === 'string' ? { text: done } : done;
     draw(); toast(text, own || back);
   }
+  else if (d.do) {
+    const y = scrollY, done = doing[d.do]();
+    draw(); scrollTo(0, y);
+    if (done) typeof done === 'string' ? toast(done) : toast(done.text, done.undo);
+  }
   else if (d.f) { Object.assign(tables[d.f], { f: d.v, page: 0 }); drawTable(d.f); b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
   else if (d.clear) { Object.assign(state.tables[tables[d.clear].key], { q: '', f: 'All', page: 0 }); draw(); }
   else if (d.series) {
@@ -188,6 +196,8 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'fq') { pick = 0; drawFind(); } const id = e.target.dataset.q; if (id) { Object.assign(tables[id], { q: e.target.value, page: 0 }); drawTable(id); } });
 document.addEventListener('change', (e) => {
+  const live = e.target.closest('[data-live]');
+  if (live) { const at = e.target.id; tabs[route].submit(Object.fromEntries(new FormData(live))); draw(); document.getElementById(at)?.focus({ preventScroll: true }); return; }
   const id = e.target.dataset.sortby;
   if (id) { tables[id].sort = e.target.value === '' ? null : { col: +e.target.value, dir: 1 }; drawTable(id); }
 });

@@ -1,15 +1,24 @@
 // Sample data for the prototype. Every screen reads from here, so this is the file to replace
 // when real accounts are connected.
+import { me, brandOf, categoryOf, rupees } from './store.js';
+import { category } from './catalog.js';
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const day = (ago) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ago); return d; };
 
-// name, type, price, cost, stock, sold in 30 days
-export const products = [
-  ['Stoneware mug set', 'Kitchen', 999, 340, 184, 312], ['Block print table runner', 'Linen', 649, 180, 96, 201], ['Brass table lamp', 'Lighting', 2199, 780, 12, 74],
-  ['Bamboo drawer organiser', 'Kitchen', 699, 210, 240, 188], ['Hand-tufted cushion cover', 'Linen', 549, 165, 8, 266], ['Terracotta planter', 'Garden', 449, 130, 0, 143],
-  ['Cotton throw blanket', 'Linen', 1499, 520, 63, 118], ['Marble cheese board', 'Kitchen', 1299, 460, 41, 87], ['Scented soy candle', 'Decor', 399, 110, 310, 295], ['Cane wall mirror', 'Decor', 1899, 690, 19, 52],
-].map(([name, type, price, cost, stock, sold], i) => ({ id: `KC-${101 + i}`, name, type, price, cost, stock, sold, status: 'Active' }));
+// The signed-in customer's brand, category and monthly sales shape the sample data. Without one it shows Kesar & Clay.
+const u = me(), kind = category(u ? categoryOf(u) : 'home');
+export const group = kind.name;
+export const brand = u ? brandOf(u) : 'Kesar & Clay';
+const monthly = !u ? 0 : u.type === 'new' ? Math.max(100000, rupees(u.prefs?.budget) * 1.2) : rupees(u.audit?.sales);
+export const scale = monthly ? Math.min(20, Math.max(0.04, monthly / 1780000)) : 1;
+
+// stock, sold in 30 days. Products a new customer picked come first.
+const COUNTS = [[184, 312], [96, 201], [12, 74], [240, 188], [8, 266], [0, 143], [63, 118], [41, 87], [310, 295], [19, 52]];
+const picked = u?.pick?.products || [], list = [...kind.products.filter((p) => picked.includes(p[0])), ...kind.products.filter((p) => !picked.includes(p[0]))];
+export const code = brand.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).map((w) => w[0]).join('').toUpperCase().slice(0, 3) || 'P';
+export const products = list.map(([name, type, price, cost], i) => ({ id: `${code}-${101 + i}`, name, type, price, cost, stock: COUNTS[i][0] < 20 ? COUNTS[i][0] : Math.max(24, Math.round(COUNTS[i][0] * scale)), sold: Math.max(3, Math.round(COUNTS[i][1] * scale)), status: 'Active' }));
+const P = products.map((p) => p.name), low = (i) => P[i].toLowerCase(), slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-'), called = brand.toLowerCase().replaceAll('&', 'and').replaceAll('’', '');
 
 const NAMES = ['Asha Nair', 'Kabir Sethi', 'Meenal Joshi', 'Farhan Ali', 'Tenzin Dorji', 'Priya Raman', 'Nikhil Shah', 'Sana Qureshi', 'Arjun Das', 'Lata Pillai', 'Dev Malhotra', 'Ritu Bora', 'Joel Fernandes', 'Ira Kulkarni', 'Manav Gill', 'Zoya Khan'];
 const CITIES = [['Pune', '411001', 'West'], ['Jaipur', '302001', 'North'], ['Kochi', '682001', 'South'], ['Indore', '452001', 'West'], ['Delhi', '110001', 'North'], ['Mumbai', '400001', 'West'], ['Surat', '395003', 'West'], ['Lucknow', '226001', 'North'], ['Bengaluru', '560001', 'South'], ['Guwahati', '781001', 'East']];
@@ -36,26 +45,32 @@ export const customers = [...new Set(orders.map((o) => o.name))].map((name) => {
 
 // 180 days of totals, so any range can be compared with the one before it
 export const days = Array.from({ length: 180 }, (_, i) => {
-  const g = 1 + i * 0.004, date = day(179 - i), w = [1.18, 0.92, 0.9, 0.95, 1, 1.07, 1.2][date.getDay()], n = Math.round(33 * g * w * (0.87 + rnd() * 0.26)), sales = n * (980 + rnd() * 170), meta = 5000 * g * (0.9 + rnd() * 0.2), google = 3000 * g * (0.9 + rnd() * 0.2);
+  const g = 1 + i * 0.004, date = day(179 - i), w = [1.18, 0.92, 0.9, 0.95, 1, 1.07, 1.2][date.getDay()], n = Math.max(1, Math.round(33 * scale * g * w * (0.87 + rnd() * 0.26))), sales = n * (980 + rnd() * 170), meta = 5000 * scale * g * (0.9 + rnd() * 0.2), google = 3000 * scale * g * (0.9 + rnd() * 0.2);
   return { date, orders: n, sales, cost: sales * 0.345, freight: n * 71, returns: sales * 0.085, meta, google, metaSales: meta * (2.4 + rnd() * 0.6), googleSales: google * (3.3 + rnd() * 0.8),
-    metaViews: meta * (4.6 + rnd()), metaClicks: meta * (0.085 + rnd() * 0.015), googleViews: google * (3.1 + rnd()), googleClicks: google * (0.1 + rnd() * 0.02), visits: Math.round(n * (42 + rnd() * 7)), searchClicks: Math.round(150 * g * w * (0.9 + rnd() * 0.2)), searchViews: Math.round(5200 * g * w * (0.9 + rnd() * 0.2)) };
+    metaViews: meta * (4.6 + rnd()), metaClicks: meta * (0.085 + rnd() * 0.015), googleViews: google * (3.1 + rnd()), googleClicks: google * (0.1 + rnd() * 0.02), visits: Math.round(n * (42 + rnd() * 7)), searchClicks: Math.round(150 * scale * g * w * (0.9 + rnd() * 0.2)), searchViews: Math.round(5200 * scale * g * w * (0.9 + rnd() * 0.2)) };
 });
 
 // name, share of spend, how well it returns compared with the account
 export const metaCampaigns = [['Best sellers, new buyers', 0.42, 1.12, 'Active'], ['Viewed but did not buy', 0.23, 1.4, 'Active'], ['Festive video', 0.35, 0.59, 'Active']];
-export const metaSets = [['Women 25 to 44, metro cities', 'Best sellers, new buyers', 0.26, 1.18, 'Active'], ['Home decor interest', 'Best sellers, new buyers', 0.16, 1.02, 'Active'], ['Cart visitors, 14 days', 'Viewed but did not buy', 0.13, 1.6, 'Active'], ['Product viewers, 30 days', 'Viewed but did not buy', 0.1, 1.14, 'Active'], ['Broad, all India', 'Festive video', 0.35, 0.59, 'Active']];
-export const metaAds = [['Mug set in morning light', 'Photo', 0.22, 1.2, 'Active'], ['Lamp before and after', 'Reel', 0.18, 1.1, 'Active'], ['Three ways to style a runner', 'Carousel', 0.15, 1.22, 'Active'], ['Come back for your cart', 'Catalogue', 0.13, 1.55, 'Active'], ['Festive table, 30 seconds', 'Video', 0.32, 0.55, 'Active']];
+export const metaSets = [['Women 25 to 44, metro cities', 'Best sellers, new buyers', 0.26, 1.18, 'Active'], [`${group} interest`, 'Best sellers, new buyers', 0.16, 1.02, 'Active'], ['Cart visitors, 14 days', 'Viewed but did not buy', 0.13, 1.6, 'Active'], ['Product viewers, 30 days', 'Viewed but did not buy', 0.1, 1.14, 'Active'], ['Broad, all India', 'Festive video', 0.35, 0.59, 'Active']];
+export const metaAds = [[`${P[0]}, close-up`, 'Photo', 0.22, 1.2, 'Active'], [`${P[2]} before and after`, 'Reel', 0.18, 1.1, 'Active'], [`Three ways to use: ${P[1]}`, 'Carousel', 0.15, 1.22, 'Active'], ['Come back for your cart', 'Catalogue', 0.13, 1.55, 'Active'], ['Festive film, 30 seconds', 'Video', 0.32, 0.55, 'Active']];
 export const googleCampaigns = [['Brand name search', 0.22, 1.5, 'Active'], ['Shopping listings', 0.5, 1.02, 'Active'], ['General product search', 0.28, 0.57, 'Active']];
-export const googleGroups = [['Brand terms', 'Brand name search', 0.22, 1.5, 'Active'], ['Kitchen products', 'Shopping listings', 0.29, 1.1, 'Active'], ['Lighting and decor', 'Shopping listings', 0.21, 0.91, 'Active'], ['Table linen', 'General product search', 0.15, 0.7, 'Active'], ['Planters', 'General product search', 0.13, 0.42, 'Active']];
-export const googleKeywords = [['kesar and clay', 'Exact', 0.2, 1.52, 'Active'], ['stoneware mugs', 'Phrase', 0.24, 1.14, 'Active'], ['brass table lamp', 'Phrase', 0.19, 1.0, 'Active'], ['table runner online', 'Broad', 0.19, 0.74, 'Active'], ['plant pots', 'Broad', 0.18, 0.51, 'Active']];
-export const searchTerms = [['kesar and clay mugs', 0.18, 1.6], ['handmade mug set of 4', 0.23, 1.2], ['brass lamp for bedside', 0.2, 1.05], ['cotton table runner 6 seater', 0.2, 0.8], ['free plant pots', 0.19, 0.2]];
-export const shopping = [['Stoneware mug set', 0.31, 1.2], ['Brass table lamp', 0.24, 1.08], ['Cotton throw blanket', 0.2, 0.94], ['Cane wall mirror', 0.14, 0.82], ['Marble cheese board', 0.11, 0.66]];
+export const googleGroups = [['Brand terms', 'Brand name search', 0.22, 1.5, 'Active'], [`${products[0].type} products`, 'Shopping listings', 0.29, 1.1, 'Active'], [`${products[2].type} products`, 'Shopping listings', 0.21, 0.91, 'Active'], [P[1], 'General product search', 0.15, 0.7, 'Active'], [P[5], 'General product search', 0.13, 0.42, 'Active']];
+export const googleKeywords = [[called, 'Exact', 0.2, 1.52, 'Active'], [low(0), 'Phrase', 0.24, 1.14, 'Active'], [low(2), 'Phrase', 0.19, 1.0, 'Active'], [`${low(1)} online`, 'Broad', 0.19, 0.74, 'Active'], [`cheap ${low(5)}`, 'Broad', 0.18, 0.51, 'Active']];
+export const searchTerms = [[`${called} ${low(0)}`, 0.18, 1.6], [`buy ${low(0)}`, 0.23, 1.2], [`best ${low(2)}`, 0.2, 1.05], [`${low(1)} price`, 0.2, 0.8], [`free ${low(5)}`, 0.19, 0.2]];
+export const shopping = [[P[0], 0.31, 1.2], [P[2], 0.24, 1.08], [P[6], 0.2, 0.94], [P[9], 0.14, 0.82], [P[7], 0.11, 0.66]];
 
-export const seoKeywords = [['kesar and clay', 1, 0, 0.34, 0.09], ['stoneware mug set', 4, 3, 0.2, 0.18], ['block print table runner', 6, 5, 0.17, 0.17], ['brass table lamp online', 9, 2, 0.13, 0.21], ['cane wall mirror', 13, 4, 0.1, 0.17], ['terracotta planter price', 21, -4, 0.06, 0.18]];
-export const seoPages = [['/products/stoneware-mug-set', 0.29, 0.2], ['/', 0.27, 0.15], ['/collections/linen', 0.18, 0.22], ['/products/brass-table-lamp', 0.15, 0.24], ['/blog/how-to-style-a-table', 0.11, 0.19]];
+export const seoKeywords = [[called, 1, 0, 0.34, 0.09], [low(0), 4, 3, 0.2, 0.18], [low(1), 6, 5, 0.17, 0.17], [`${low(2)} online`, 9, 2, 0.13, 0.21], [low(9), 13, 4, 0.1, 0.17], [`${low(5)} price`, 21, -4, 0.06, 0.18]];
+export const seoPages = [[`/products/${slug(P[0])}`, 0.29, 0.2], ['/', 0.27, 0.15], [`/collections/${slug(products[1].type)}`, 0.18, 0.22], [`/products/${slug(P[2])}`, 0.15, 0.24], [`/blog/how-to-choose-${slug(P[0])}`, 0.11, 0.19]];
 
 export const discounts = [{ code: 'FIRST10', type: '10% off first order', used: 214, status: 'Active' }, { code: 'DIWALI20', type: '20% off orders above ₹1,999', used: 486, status: 'Ended' }, { code: 'FREESHIP', type: 'Free delivery above ₹799', used: 731, status: 'Active' }];
 export const checkouts = Array.from({ length: 9 }, (_, i) => { const p = products[(i * 3) % 10]; return { name: NAMES[(i * 5 + 2) % 16], product: p.name, amount: p.price, date: day(Math.floor(i / 3)), step: ['Address', 'Payment', 'Delivery option'][i % 3], status: i % 4 === 1 ? 'Recovered' : 'Open' }; });
 export const returns = orders.filter((o) => o.status === 'Delivered').filter((_, i) => i % 9 === 0).map((o, i) => ({ o, why: ['Damaged in transit', 'Different from photo', 'Changed mind'][i % 3], status: ['Requested', 'Pickup booked', 'Refunded'][i % 3] }));
 export const disputes = orders.filter((o) => o.awb).filter((_, i) => i % 12 === 0).map((o) => ({ o, charged: Math.round((o.weight + 0.5) * 10) / 10, extra: 34, status: 'Open' }));
 export const team = [{ name: 'Brand owner', role: 'Owner', sees: 'Everything' }, { name: 'Ecomtech account manager', role: 'Manager', sees: 'Everything except billing' }, { name: 'Packing team', role: 'Staff', sees: 'Orders and logistics' }];
+
+// Approved suggestions and started growth plans lift the last seven days, so their sample effect shows on the dashboard.
+const before = days.slice(-7).map((d) => ({ ...d }));
+export function lift(sales, ads) {
+  before.forEach((d, i) => { const to = days[days.length - 7 + i]; Object.keys(d).forEach((k) => { if (k !== 'date') to[k] = d[k] * (/^(meta|google)/.test(k) ? 1 + ads : 1 + sales); }); });
+}

@@ -1,7 +1,7 @@
 // Line chart with a hover and keyboard readout.
 const short = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const roundUp = (top) => { const p = 10 ** Math.floor(Math.log10(top)); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((x) => x * p).find((x) => x >= top) || top; };
-export function lineChart(el, { series: all, dates, format }) {
+export function lineChart(el, { series: all, dates, format, by = 'day' }) {
   const series = all.filter((s) => !s.off);
   const W = el.clientWidth, H = 240, L = 58, B = 26, T = 12, n = dates.length;
   if (!W) return;
@@ -13,7 +13,7 @@ export function lineChart(el, { series: all, dates, format }) {
     const d = s.values.map((v, i) => `${x(i)} ${y(v)}`).join('L');
     return `${series.length === 1 ? `<path d="M${d}L${x(n - 1)} ${y(0)}L${x(0)} ${y(0)}z" fill="${s.color}" opacity=".1"/>` : ''}<path d="M${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ' stroke-dasharray="1 6"' : ''}/>`;
   }).join('');
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${series.map((s) => s.name).join(' and ')} by day. Use the left and right arrow keys to read each day.">${grid}${labels}${lines}<g></g></svg><div class="tip" hidden></div>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${series.map((s) => s.name).join(' and ')} by ${by}. Use the left and right arrow keys to read each ${by}.">${grid}${labels}${lines}<g></g></svg><div class="tip" hidden></div>`;
   const svg = el.firstChild, tip = el.lastChild, mark = svg.querySelector('g');
   let at = n - 1;
   const show = (i) => {

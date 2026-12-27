@@ -6,41 +6,46 @@
 <meta name="theme-color" content="#fbf9f4">
 <title>Ecomtech</title>
 <meta name="description" content="Ask the AI advisor about your brand, or open your ecommerce dashboard.">
-<link rel="icon" href="/icon.svg">
+<link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/css/base.css">
-<link rel="stylesheet" href="/css/home.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
 </head>
 <body>
 <header>
-  <a class="brand" href="/"><img src="/icon.svg" alt="">Ecomtech</a>
-  <nav aria-label="Modules"><a href="/chat.html">AI chat</a><a href="/dashboard.html">Dashboard</a><a href="/admin.html">Admin</a></nav>
+  <a class="brand" href="index.html"><img src="icon.svg" alt="">Ecomtech</a>
+  <nav aria-label="Modules"><a href="chat.html">AI chat</a><a href="dashboard.html">Dashboard</a><a href="admin.html">Admin</a><a id="account" href="account.html#login">Log in</a></nav>
 </header>
 <main>
   <h1>Build a brand, or run the one you have</h1>
   <div class="mods">
-    <section class="ask">
+    <section class="ask" id="start">
       <div>
-        <h2>Ask the AI advisor</h2>
-        <p>Get a review of your brand, or find a product worth selling.</p>
+        <h2 id="hi">Set up your brand</h2>
+        <p id="sub">Register, get a report, agree a plan and open your dashboard.</p>
       </div>
-      <div class="side" role="group" aria-label="Where you are"><button aria-pressed="true" data-side="has">I have a brand</button><button aria-pressed="false" data-side="new">I want to start one</button></div>
-      <div class="ideas" id="ideas"></div>
-      <form id="ask"><input id="q" maxlength="2000" autocomplete="off" aria-label="Your question" placeholder="Tell me about your brand"><button class="press" aria-label="Ask the advisor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+      <div class="side" role="group" aria-label="Where you are"><button aria-pressed="true" data-side="brand">I have a brand</button><button aria-pressed="false" data-side="new">I want to start one</button></div>
+      <ol class="way" id="way"></ol>
+      <div class="begin"><a class="press main" id="begin" href="account.html">Create your account</a><a class="press" id="other" href="account.html#login">Log in</a></div>
     </section>
-    <a class="mod dash" href="/dashboard.html">
+    <a class="mod dash" href="dashboard.html">
       <div><h2>Client dashboard</h2><p>Store, delivery, ads, SEO and analytics for one brand.</p></div>
       <svg class="plot" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 96 50 80 100 88 150 58 200 68 250 40 300 50 350 26 400 12V130H0z" fill="var(--sage)"/><path class="line" pathLength="1" d="M0 96 50 80 100 88 150 58 200 68 250 40 300 50 350 26 400 12" fill="none" stroke="var(--forest)" stroke-width="3" vector-effect="non-scaling-stroke"/><path class="line" pathLength="1" d="M0 116 50 110 100 113 150 98 200 104 250 90 300 95 350 82 400 76" fill="none" stroke="var(--terracotta)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
       <span class="open">Open dashboard<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </a>
-    <a class="mod admin" href="/admin.html">
+    <a class="mod admin" href="admin.html">
       <div><h2>Admin dashboard</h2><p>Leads, clients, projects and payments for the Ecomtech team.</p></div>
       <ol aria-hidden="true"><li>New</li><li>Contacted</li><li>Proposal</li><li>Client</li></ol>
       <span class="open">Open admin<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </a>
+    <section class="mod talk">
+      <div><h2>AI advisor</h2><p>Ask anything about your brand or what to sell.</p></div>
+      <div class="ideas" id="ideas"></div>
+      <form id="ask"><input id="q" maxlength="2000" autocomplete="off" aria-label="Your question" placeholder="Tell me about your brand"><button class="press" aria-label="Ask the advisor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+    </section>
   </div>
 </main>
-<script type="module" src="/js/home.js"></script>
+<script type="module" src="js/home.js"></script>
 </body>
 </html>
