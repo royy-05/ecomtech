@@ -30,6 +30,25 @@ export const categories = [
 ];
 export const category = (id) => categories.find((c) => c.id === id) || categories[0];
 
+/* ---- dropshipping: the supplier sends each order, so one piece costs more than a bulk order ---- */
+export const dropCost = (cost) => Math.round(cost * 1.25);
+export const AD_SHARE = 0.22, SHIP = 71;
+// Sample profit from one order after buying, delivery, returns and ads.
+export const perOrder = (price, cost, drop) => Math.round(price - cost - SHIP - price * (AD_SHARE + (drop ? 0.11 : 0.085)));
+
+// Products selling in each category that are not in the customer's own list yet. Sample prices: name, type, selling price, buying cost.
+const FINDS = {
+  home: [['Magnetic spice rack', 'Kitchen', 899, 260], ['Rechargeable wall light', 'Lighting', 1099, 340], ['Foldable laundry basket', 'Storage', 649, 190], ['Reusable oil sprayer', 'Kitchen', 399, 130], ['Sofa armrest tray', 'Decor', 799, 230]],
+  wellness: [['Heated eye mask', 'Relaxation', 999, 290], ['Posture corrector belt', 'Fitness', 799, 210], ['Foot massage roller', 'Relaxation', 649, 170], ['Shaker bottle', 'Fitness', 399, 130], ['Neck massage pillow', 'Relaxation', 1799, 620]],
+  pets: [['Automatic water fountain', 'Feeding', 1699, 560], ['Snuffle mat', 'Toys', 999, 290], ['Paw cleaner cup', 'Grooming', 599, 160], ['Pet car seat cover', 'Travel', 1399, 440], ['Glow collar', 'Walking', 349, 120]],
+  fashion: [['Crossbody phone bag', 'Bags', 899, 240], ['Travel jewellery box', 'Bags', 799, 220], ['Magnetic wallet', 'Wallets', 699, 190], ['Layered necklace', 'Jewellery', 599, 130], ['Claw clip set', 'Hair', 299, 90]],
+  beauty: [['Heatless curl set', 'Haircare', 599, 150], ['LED makeup mirror', 'Tools', 1499, 460], ['Scalp massager', 'Haircare', 399, 90], ['Ice face roller', 'Skincare', 499, 130], ['Refillable perfume spray', 'Tools', 299, 90]],
+  food: [['Seed cracker box', 'Snacks', 399, 140], ['Cold brew bags', 'Drinks', 599, 210], ['Chilli crisp jar', 'Spreads', 449, 150], ['Date energy bites', 'Snacks', 499, 180], ['Saffron tea tin', 'Drinks', 799, 290]],
+};
+export const finds = (id) => FINDS[id] || FINDS.home;
+// How fast each supplier in a category sends a single order.
+export const senders = (c) => c.suppliers.map((s, i) => ({ ...s, ship: [4, 3, 1][i] }));
+
 export const PACKS = [['mailer', 'Kraft mailer', 14, 'Light and cheap'], ['pouch', 'Compostable pouch', 22, 'For soft products'], ['box', 'Printed box', 38, 'Better first impression'], ['gift', 'Gift box', 75, 'For gifting and higher prices']].map(([id, name, cost, text]) => ({ id, name, cost, text }));
 
 // name, category, city, followers, share of followers who react, fee for one post, format

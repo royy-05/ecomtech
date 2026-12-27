@@ -8,10 +8,17 @@ A clickable prototype of the full Ecomtech journey, in plain HTML, CSS and JavaS
 2. **Choose a customer type.**
    - Existing brand: brand and data audit, then AI brand intelligence.
    - New entrepreneur: budget and preferences, AI market research, category and products, supplier and packaging.
+   - Dropshipper: a short path of its own. Budget, market research, products, profit check, supplier, then store and test ads. It skips packaging, the sales call and the proposal.
 3. **AI business report**, sales consultation, service proposal, brand building.
-4. **Dashboard:** store, logistics, finance, ads, SEO, analytics, creator pool, AI growth engine and scaling. Its sample data follows the customer's brand, category and sales.
+4. **Dashboard:** `dashboard.html` for brands and `dropship.html` for dropshippers. Both have the same tabs with different data: competitor analysis, beat competitors, store, logistics, finance, ads, SEO, analytics, creator pool, AI growth engine and scaling. Its sample data follows the customer's brand, category and sales.
 
 To show it quickly, choose "Fill every step" in the setup menu. "Start again" clears that account's answers. The admin dashboard shows the same customers, calls and proposals in the same browser.
+
+## Mira, the AI manager
+
+Mira sits in the corner of both dashboards. Ask for any figure, such as "how is my business doing?", or give it work, such as "ship all orders", "pause weak ads" or "raise the price of the mug set to 1,099". Mira shows the cost and the profit first, and changes the dashboard only after you press Approve. Every change can be undone and is listed under AI growth engine, AI action log. A switch at the top of the chat stops all changes.
+
+Mira follows set rules on sample data. No real order, ad, price or message changes.
 
 ## Put it on Vercel
 
@@ -30,10 +37,13 @@ Needs Node.js 22.9 or later. Copy `.env.example` to `.env`, add your key, then r
 
 | File | What it does |
 |---|---|
-| `index.html`, `account.html`, `journey.html`, `chat.html`, `dashboard.html`, `admin.html` | The pages |
+| `index.html`, `account.html`, `journey.html`, `chat.html`, `dashboard.html`, `dropship.html`, `admin.html` | The pages |
 | `js/store.js` | Accounts and answers saved in the browser, the list of steps, services and sample prices |
 | `js/catalog.js` | Sample categories, products, suppliers and creators |
 | `js/journey.js`, `css/journey.css` | Every setup step |
+| `js/market.js` | Competitor analysis and Beat competitors tabs |
+| `js/assistant.js`, `css/assistant.css` | Mira, the AI manager: the avatar, the chat and the words it understands |
+| `js/actions.js` | Everything Mira can change, with its profit check and its undo |
 | `js/more.js` | Finance, creator pool, growth engine and scaling tabs |
 | `js/demo-chat.js` | Prepared chat answers, used when Gemini is not connected |
 | `api/chat.js` | Talks to Gemini. The advisor's instructions are at the top |

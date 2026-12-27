@@ -1,8 +1,8 @@
 // The guided setup: from customer type to the finished brand. Each step reads and writes the signed-in account in store.js.
 // The "AI" steps are worked out from the answers with simple sums and sample data. Nothing is sent anywhere.
 import { esc } from './markdown.js';
-import { me, save, watch, logout, restart, STEPS, path, nextStep, brandOf, categoryOf, inr, rupees, SERVICES, totals, TASKS } from './store.js';
-import { categories, category, PACKS } from './catalog.js';
+import { me, save, watch, logout, restart, STEPS, path, nextStep, brandOf, categoryOf, inr, rupees, SERVICES, totals, TASKS, dashOf } from './store.js';
+import { categories, category, PACKS, dropCost, perOrder, senders, SHIP, AD_SHARE } from './catalog.js';
 
 if (!me()) location.replace('account.html');
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -28,6 +28,7 @@ const catList = categories.map((c) => [c.id, c.name]);
 const SAMPLE = {
   audit: { brand: 'Clay and Thread', site: 'clayandthread.example', insta: '@clayandthread', category: 'home', platform: 'Shopify', sales: '6 lakh', ads: '1.8 lakh', back: '18', problem: 'Too many returned orders', links: ['Shopify', 'Meta Ads'] },
   prefs: { brand: 'Paw & Co', budget: '2 lakh', model: 'Hold my own stock', time: '10 to 20 hours', likes: ['pets', 'home'], city: 'Pune' },
+  drop: { brand: 'Trendy Tokri', budget: '50k', time: '10 to 20 hours', likes: ['fashion', 'pets'], city: 'Surat' },
 };
 
 /* ---- sums used by several steps ---- */
@@ -75,7 +76,7 @@ function think(u, lines, result) {
 
 /* ---- the steps: about, view, and what happens when the form is sent ---- */
 const views = {
-  type: { title: (u) => `Hello ${u.name.split(' ')[0]}, where are you starting from?`, about: 'Your answer decides the next steps. You can change it later.', view: (u) => `<form><div class="two big">${radio('type', 'brand', (u.type || chosen()) === 'brand', '<b>I have a brand</b>Check how it is doing and find what to fix.')}${radio('type', 'new', (u.type || chosen()) === 'new', '<b>I want to start one</b>Find a product, a supplier and a plan for your budget.')}</div>${go('Continue')}</form>`,
+  type: { title: (u) => `Hello ${u.name.split(' ')[0]}, where are you starting from?`, about: 'Your answer decides the next steps. You can change it later.', view: (u) => `<form><div class="two big">${radio('type', 'brand', (u.type || chosen()) === 'brand', '<b>I have a brand</b>Check how it is doing and find what to fix.')}${radio('type', 'new', (u.type || chosen()) === 'new', '<b>I want to start one</b>Find a product, a supplier and a plan for your budget.')}${radio('type', 'drop', (u.type || chosen()) === 'drop', '<b>I’m a dropshipper</b>Find winning products and sell without holding stock.')}</div>${go('Continue')}</form>`,
     send: (u, f) => { if (!f.type) return 'Choose one to continue.'; if (u.type && u.type !== f.type) { restart(u); } u.type = f.type; } },
 
   audit: { title: 'Tell us about your brand', about: 'Any details work. Leave blank what you don’t know.', view: (u) => { const a = u.audit || {}; return `<form><div class="grid">${field('brand', 'Brand name', a.brand, 'maxlength="60"')}${select('category', 'What you sell', catList, a.category)}${field('site', 'Website address', a.site, 'inputmode="url" placeholder="yourbrand.com"')}${field('insta', 'Instagram', a.insta, 'placeholder="@yourbrand"')}${field('sales', 'Sales in a month', a.sales, 'placeholder="6 lakh"', 'Write it any way: 6 lakh, 50k or 600000')}${field('ads', 'Ad spend in a month', a.ads, 'placeholder="1.8 lakh"')}${field('back', 'Orders that come back, in %', a.back, 'inputmode="decimal" placeholder="18"')}${select('platform', 'Store runs on', ['Shopify', 'WooCommerce', 'Custom website', 'Marketplaces only'], a.platform)}${select('problem', 'Biggest problem', PROBLEMS, a.problem)}</div>
@@ -88,16 +89,16 @@ const views = {
       <section><h2>What to fix first</h2><ol class="fixes">${r.order.slice(0, 3).map((x) => `<li><b>${esc(x.name)}</b><p>${esc(x.why)}</p><p>${esc(x.fix)}</p></li>`).join('')}</ol></section>
       <section><h2>Who you compete with</h2>${table(['Type of competitor', 'How to stand out'], c.competitors.map((n, i) => [n, ['Show how it is made and who makes it', 'Answer faster and offer more personal products', 'Prove quality with reviews, photos and easy returns'][i]]))}</section>${forward('Make my report')}`; }) },
 
-  prefs: { title: 'What are you working with?', about: 'Any details work. Your budget shapes every suggestion.', view: (u) => { const p = u.prefs || {}; return `<form><div class="grid">${field('budget', 'Budget to start', p.budget, 'placeholder="2 lakh"', 'Write it any way: 2 lakh, 75k or 200000')}${select('model', 'How you want to sell', ['Hold my own stock', 'Dropship, no stock', 'Not sure yet'], p.model)}${select('time', 'Time you can give each week', ['Under 10 hours', '10 to 20 hours', 'Full time'], p.time)}${field('city', 'Your city', p.city, 'maxlength="60"')}${field('brand', 'Brand name idea (optional)', p.brand, 'maxlength="60"')}</div>
+  prefs: { title: 'What are you working with?', about: 'Any details work. Your budget shapes every suggestion.', view: (u) => { const p = u.prefs || {}, drop = u.type === 'drop'; return `<form><div class="grid">${field('budget', 'Budget to start', p.budget, 'placeholder="2 lakh"', 'Write it any way: 2 lakh, 75k or 200000')}${drop ? '' : select('model', 'How you want to sell', ['Hold my own stock', 'Dropship, no stock', 'Not sure yet'], p.model)}${select('time', 'Time you can give each week', ['Under 10 hours', '10 to 20 hours', 'Full time'], p.time)}${field('city', 'Your city', p.city, 'maxlength="60"')}${field('brand', drop ? 'Store name (optional)' : 'Brand name idea (optional)', p.brand, 'maxlength="60"')}</div>
       <fieldset><legend>What interests you?</legend><div class="chipset">${categories.map((c) => radio('likes', c.id, p.likes?.includes(c.id), c.name, 'checkbox')).join('')}</div></fieldset>${go('Research the market', fill)}</form>`; },
-    send: (u, f, form) => { if (!rupees(f.budget)) return ['Enter a budget, such as 2 lakh.', 'budget']; u.prefs = { ...f, brand: f.brand.trim(), likes: new FormData(form).getAll('likes') }; if (u.build && f.brand.trim()) u.build.brand = f.brand.trim(); delete u.seen?.research; } },
+    send: (u, f, form) => { if (!rupees(f.budget)) return ['Enter a budget, such as 2 lakh.', 'budget']; u.prefs = { ...f, ...(u.type === 'drop' ? { model: 'Dropship, no stock' } : {}), brand: f.brand.trim(), likes: new FormData(form).getAll('likes') }; if (u.build && f.brand.trim()) u.build.brand = f.brand.trim(); delete u.seen?.research; } },
 
   research: { title: 'Categories that suit you', about: 'Sample market figures, matched to your budget and interests.', view: (u) => think(u, ['Reading your budget and interests', 'Checking demand in six categories', 'Comparing competition and starting cost', 'Ranking what fits you'], () => { const m = matches(u); return `<section><h2>How well each one fits you</h2>${bars(m.map((x) => [x.c.name, x.fit, `${x.fit}%`]))}</section>
       <section><h2>Your top three</h2><ol class="fixes">${m.slice(0, 3).map(({ c, why }) => `<li><b>${esc(c.name)}</b><p>${esc(c.why)} ${esc(why)}</p><p>Risk: ${esc(c.risk.toLowerCase())}.${c.licence ? ` ${esc(c.licence)}.` : ''}</p></li>`).join('')}</ol></section>
       <section><h2>All categories</h2>${table(['Category', 'Demand', 'Competition', 'Usual starting budget'], m.map(({ c }) => [c.name, `${c.demand} of 100`, c.rivals, inr(c.start)]))}</section>${forward('Choose what to sell')}`; }) },
 
-  pick: { title: 'Choose what to sell', about: 'Pick one category, then up to three products to start with.', view: (u) => { const m = matches(u), now = u.pick?.category || m[0].c.id, c = category(now), on = u.pick?.products || []; return `<form><fieldset><legend>Category</legend><div class="chipset">${m.map((x) => radio('category', x.c.id, x.c.id === now, `${esc(x.c.name)}, ${x.fit}% fit`)).join('')}</div></fieldset>
-      <fieldset><legend>Products</legend><div class="rows">${c.products.map(([n, type, price, cost]) => radio('products', n, on.includes(n), `<b>${esc(n)}</b><em>${esc(type)}</em><em>Buy ${inr(cost)}</em><em>Sell ${inr(price)}</em><em>Margin ${Math.round((1 - cost / price) * 100)}%</em>`, 'checkbox')).join('')}</div><small>Sample prices. Margin is before packaging, delivery and ads.</small></fieldset>${go('Find suppliers')}</form>`; },
+  pick: { title: (u) => (u.type === 'drop' ? 'Choose products to test' : 'Choose what to sell'), about: 'Pick one category, then up to three products to start with.', view: (u) => { const m = matches(u), now = u.pick?.category || m[0].c.id, c = category(now), on = u.pick?.products || []; return `<form><fieldset><legend>Category</legend><div class="chipset">${m.map((x) => radio('category', x.c.id, x.c.id === now, `${esc(x.c.name)}, ${x.fit}% fit`)).join('')}</div></fieldset>
+      <fieldset><legend>Products</legend><div class="rows">${c.products.map(([n, type, price, cost]) => radio('products', n, on.includes(n), `<b>${esc(n)}</b><em>${esc(type)}</em><em>Buy ${inr(buy(u, cost))}</em><em>Sell ${inr(price)}</em><em>Margin ${Math.round((1 - buy(u, cost) / price) * 100)}%</em>`, 'checkbox')).join('')}</div><small>Sample prices. Margin is before ${u.type === 'drop' ? '' : 'packaging, '}delivery and ads.</small></fieldset>${go(u.type === 'drop' ? 'Check the profit' : 'Find suppliers')}</form>`; },
     change: (u, e) => { if (e.target.name === 'category') { u.pick = { category: e.target.value, products: [] }; delete u.supply; save(); draw(); $(`[value="${e.target.value}"]`)?.focus(); } else if (e.target.name === 'products') { const l = $$('[name=products]:checked'); if (l.length > 3) { e.target.checked = false; toast('Choose up to three to start with'); return; } u.pick = { category: $('[name=category]:checked').value, products: l.map((x) => x.value) }; save(); } },
     send: (u) => { if (!u.pick?.products?.length) return 'Choose at least one product.'; } },
 
@@ -108,6 +109,18 @@ const views = {
     change: (u, e) => { const s = (u.supply ||= {}); if (e.target.name === 'supplier') { s.supplier = e.target.value; delete s.qty; save(); draw(); $(`[value="${CSS.escape(e.target.value)}"]`)?.focus(); return; } if (e.target.name === 'pack') s.pack = e.target.value; save(); $('#sum').innerHTML = sumUp(order(u)); },
     input: (u, e) => { const q = e.target.dataset.qty; if (!q) return; const s = (u.supply ||= {}); s.qty = { ...Object.fromEntries(order(u).items.map((i) => [i.name, i.qty])), [q]: Math.min(100000, Math.max(0, parseInt(e.target.value, 10) || 0)) }; save(); $('#sum').innerHTML = sumUp(order(u)); },
     send: (u) => { const o = order(u); if (!o.units) return 'Enter how many to order.'; u.supply = { ...u.supply, supplier: o.sup.name, pack: o.pack.id, qty: Object.fromEntries(o.items.map((i) => [i.name, i.qty])) }; } },
+
+  profit: { title: 'What each order leaves you', about: 'Many products look good until delivery, ads and returns are paid.', view: (u) => { const l = tests(u), top = [...l].sort((a, b) => b.left - a.left)[0];
+      return `${top.left > 0 ? note(`${top.name} leaves the most: about ${inr(top.left)} an order.`) : '<p class="bad">None of these leaves a profit. Go back and choose others.</p>'}<section><h2>From the price to your profit</h2>${table(['Product', 'Price', 'Supplier', 'Delivery', 'Ads', 'Returns', 'You keep'], l.map((x) => [x.name, inr(x.price), inr(x.cost), inr(SHIP), inr(x.price * AD_SHARE), inr(x.price * 0.11), inr(x.left)]))}<p class="mute">Sample costs. Ads are 22% of the price and returns 11%, which is usual when many buyers pay cash.</p></section>
+      <section><h2>Is it worth testing?</h2><ol class="fixes">${l.map((x) => `<li><b>${esc(x.name)}: ${x.left >= 90 ? 'test it' : x.left > 0 ? 'thin profit' : 'skip it'}</b><p>${x.left >= 90 ? `Ten orders a day would leave about ${inr(x.left * 300)} a month.` : x.left > 0 ? 'One returned parcel wipes out several sales. Sell it as a set of two or raise the price.' : 'It loses money on every order at this price.'}</p></li>`).join('')}</ol></section><div class="go"><button class="btn" data-next>Choose a supplier</button><a class="btn alt" href="#pick">Change products</a></div>`; } },
+
+  source: { title: 'Choose who sends your orders', about: 'They keep the stock, pack each order and ship it to your buyer. Sample suppliers.', view: (u) => { const l = senders(category(categoryOf(u))), now = u.source?.supplier || l[2].name; return `<form><fieldset><legend>Supplier</legend><div class="rows">${l.map((s) => radio('supplier', s.name, s.name === now, `<b>${esc(s.name)}, ${esc(s.city)}</b><em>Sends in ${s.ship} ${s.ship === 1 ? 'day' : 'days'}</em><em>No smallest order</em><em>${s.rate === 1 ? 'Lowest price' : `${Math.round((s.rate - 1) * 100)}% higher price`}</em>`)).join('')}</div><small>Order one sample to your own address first, so you know what your buyers get.</small></fieldset>${go('Set up the store')}</form>`; },
+    send: (u, f) => { if (!f.supplier) return 'Choose a supplier.'; u.source = { supplier: f.supplier }; } },
+
+  launch: { title: 'Set up the store and test ads', about: 'Your products go into the store, and a small test ad is made for each one.', view: (u) => { const l = u.launch || {}, first = tests(u)[0]; return `<form><div class="grid">${select('platform', 'Store runs on', ['Shopify', 'WooCommerce', 'Custom website'], l.platform)}${field('daily', 'Ad budget a day for each product', l.daily || '500', 'inputmode="numeric"', 'Write it any way: 500 or 1k')}${select('days', 'Test for', ['3 days', '5 days', '7 days'], l.days || '5 days')}</div>
+      <div id="sum">${testSum(u)}</div>${note(`Stop a product after ${inr(Math.max(200, (first.price - first.cost - SHIP) * 2))} of ads with no order. Keep the ones that sell.`)}${go('Open my dashboard')}</form>`; },
+    input: (u, e) => { if (e.target.name === 'daily') $('#sum').innerHTML = testSum(u); }, change: (u, e) => { if (e.target.name === 'days') $('#sum').innerHTML = testSum(u); },
+    send: (u, f) => { if (!rupees(f.daily)) return ['Enter a daily budget, such as 500.', 'daily']; u.launch = { ...f }; } },
 
   report: { title: (u) => `Business report: ${brandOf(u)}`, about: 'A sample report from your answers. Check the figures before you spend money.', view: (u) => think(u, ['Collecting your answers', 'Working out the numbers', 'Planning the first 90 days', 'Writing your report'], () => (u.type === 'brand' ? brandReport(u) : newReport(u)) + `<div class="go"><button class="btn" data-next>Talk to the sales team</button><button class="btn alt" data-print>Print or save as PDF</button></div>`) },
 
@@ -130,6 +143,10 @@ const views = {
     send: (u) => { if (!u.build.brand.trim()) return ['Enter a brand name.', 'brand']; TASKS.forEach(([id]) => { u.build.tasks[id] = true; }); } },
 };
 
+// A dropshipper pays the single-piece price.
+const buy = (u, cost) => (u.type === 'drop' ? dropCost(cost) : cost);
+const tests = (u) => category(categoryOf(u)).products.filter((p) => u.pick?.products?.includes(p[0])).map(([name, , price, cost]) => ({ name, price, cost: dropCost(cost), left: perOrder(price, dropCost(cost), true) }));
+const testSum = (u) => { const daily = rupees($('[name=daily]')?.value ?? u.launch?.daily ?? '500'), days = parseInt($('[name=days]')?.value ?? u.launch?.days ?? '5', 10), n = tests(u).length, cost = daily * days * n, budget = rupees(u.prefs?.budget); return `${facts([['Products to test', String(n)], ['Test ads in total', inr(cost), `${days} days`], ['Left from your budget', inr(budget - cost), `of ${inr(budget)}`]])}${cost > budget ? '<p class="bad">This is over your budget. Test fewer days or spend less a day.</p>' : ''}`; };
 const sumUp = (o) => `${facts([['Products', inr(o.stock), `${o.units} units`], ['Packaging', inr(o.packs)], ['Left from your budget', inr(o.left), `of ${inr(o.budget)}`]])}${o.left < 0 ? '<p class="bad">This is over your budget. Order fewer, or choose a supplier with a smaller first order.</p>' : ''}`;
 const shop = (u) => { const b = build(u), [, , c, bg, on] = LOOKS.find((l) => l[0] === b.look), cat = category(categoryOf(u)), names = u.pick?.products?.length ? cat.products.filter((p) => u.pick.products.includes(p[0])) : cat.products.slice(0, 3); return `<div class="shop" style="--shop:${c};--paper:${bg};--on:${on}"><div class="bar"><b>${esc(b.brand || 'Your brand')}</b><span>Shop</span></div><div class="hero"><strong>${esc(b.line)}</strong><span>Shop ${esc(cat.name.toLowerCase())}</span></div><ul>${names.map(([n, , price]) => `<li><i>${esc(n[0])}</i><b>${esc(n)}</b><span>${inr(price)}</span></li>`).join('')}</ul></div>`; };
 
@@ -159,7 +176,7 @@ const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.
 function rail(u) {
   const steps = path(u), next = nextStep(u), at = steps.indexOf(step), count = steps.filter((s) => u.done[s]).length;
   $('#rail').innerHTML = `<a class="brand" href="index.html"><img src="icon.svg" alt="">Ecomtech</a><div class="meter"><p>Step ${at + 1}${u.type ? ` of ${steps.length}` : ''}<span>${STEPS[step]}</span></p><i><b style="width:${u.type ? (count / steps.length) * 100 : 0}%"></b></i></div>
-    <nav aria-label="Setup steps"><ol>${steps.map((s) => `<li class="${u.done[s] ? 'ok' : ''}">${u.done[s] || s === next ? `<a href="#${s}"${s === step ? ' aria-current="step"' : ''}>${STEPS[s]}</a>` : `<span>${STEPS[s]}</span>`}</li>`).join('')}<li class="last${next ? '' : ' ok'}"><a href="dashboard.html">Unified dashboard</a></li></ol></nav>
+    <nav aria-label="Setup steps"><ol>${steps.map((s) => `<li class="${u.done[s] ? 'ok' : ''}">${u.done[s] || s === next ? `<a href="#${s}"${s === step ? ' aria-current="step"' : ''}>${STEPS[s]}</a>` : `<span>${STEPS[s]}</span>`}</li>`).join('')}<li class="last${next ? '' : ' ok'}"><a href="${dashOf(u)}">${u.type === 'drop' ? 'Dropshipper dashboard' : 'Unified dashboard'}</a></li></ol></nav>
     <div class="foot"><p><b>${esc(u.name)}</b><span>${esc(u.email)}</span></p>${next ? '<button data-skip>Fill every step</button>' : ''}<button data-restart>Start again</button><button data-out>Log out</button></div>`;
   const nav = $('#rail nav'), now = $('#rail [aria-current]'); // on phones the steps scroll sideways
   if (now) nav.scrollLeft = now.parentElement.offsetLeft - 16;
@@ -186,7 +203,7 @@ function advance() {
   views[step].leave?.(u);
   u.done[step] = true; save();
   const l = path(u), to = l[l.indexOf(step) + 1];
-  if (!to) { location.href = 'dashboard.html'; return; }
+  if (!to) { location.href = dashOf(u); return; }
   if (location.hash === `#${to}`) route(); else location.hash = to;
   $('#main').focus({ preventScroll: true });
 }
@@ -195,7 +212,7 @@ const problem = (p) => { const [text, id] = [p].flat(), el = $('#main .bad[role=
 function fillAll(u) {
   u.type ||= 'brand';
   if (u.type === 'brand') u.audit ||= { ...SAMPLE.audit };
-  else { u.prefs ||= { ...SAMPLE.prefs }; if (!u.pick?.products?.length) { const c = category(u.pick?.category || matches(u)[0].c.id); u.pick = { category: c.id, products: c.products.slice(0, 2).map((p) => p[0]) }; } const o = order(u); u.supply = { supplier: o.sup.name, pack: o.pack.id, qty: Object.fromEntries(o.items.map((i) => [i.name, i.qty])) }; }
+  else { u.prefs ||= u.type === 'drop' ? { ...SAMPLE.drop, model: 'Dropship, no stock' } : { ...SAMPLE.prefs }; if (!u.pick?.products?.length) { const c = category(u.pick?.category || matches(u)[0].c.id); u.pick = { category: c.id, products: c.products.slice(0, 2).map((p) => p[0]) }; } if (u.type === 'drop') { u.source ||= { supplier: senders(category(u.pick.category))[2].name }; u.launch ||= { platform: 'Shopify', daily: '500', days: '5 days' }; u.seen = { research: true }; path(u).forEach((s) => { u.done[s] = true; }); save(); return; } const o = order(u); u.supply = { supplier: o.sup.name, pack: o.pack.id, qty: Object.fromEntries(o.items.map((i) => [i.name, i.qty])) }; }
   u.call ||= { how: 'Video call', day: 'Tomorrow', time: '3:00 pm', note: '' }; u.call.done = true;
   Object.assign(proposal(u), { status: 'Accepted', sign: proposal(u).sign || u.name, on: proposal(u).on || new Date().toISOString() });
   if (!u.proposal.services.length) u.proposal.services = wants(u);
@@ -217,13 +234,13 @@ document.addEventListener('click', (e) => {
   const d = e.target.closest('button')?.dataset, u = me();
   if (!d) return;
   if ('next' in d) advance();
-  else if ('fill' in d) { calm(); const form = $('#main form'); Object.entries(SAMPLE[step]).forEach(([k, v]) => { if (Array.isArray(v)) form.querySelectorAll(`[name="${k}"]`).forEach((x) => { x.checked = v.includes(x.value); }); else form.elements[k].value = v; }); }
+  else if ('fill' in d) { calm(); const form = $('#main form'); Object.entries(SAMPLE[u.type === 'drop' ? 'drop' : step]).forEach(([k, v]) => { if (Array.isArray(v)) form.querySelectorAll(`[name="${k}"]`).forEach((x) => { x.checked = v.includes(x.value); }); else form.elements[k].value = v; }); }
   else if ('print' in d) print();
   else if ('again' in d) { u.call.edit = true; draw(); }
   else if ('all' in d) { TASKS.forEach(([id]) => { u.build.tasks[id] = true; }); save(); const y = scrollY; draw(); scrollTo(0, y); }
   else if ('reopen' in d) { u.proposal.status = 'Sent'; delete u.done.proposal; save(); draw(); }
   else if ('ask' in d) { const ask = $('[name=ask]').value.trim(); if (!ask) return $('[name=ask]').focus(), problem('Write the change you want first.'); Object.assign(u.proposal, { ask, status: 'Change asked' }); save(); toast('Change request saved. It shows in the admin dashboard.'); }
-  else if ('skip' in d) { fillAll(u); location.href = 'dashboard.html'; }
+  else if ('skip' in d) { fillAll(u); location.href = dashOf(u); }
   else if ('restart' in d) { if (confirm('Clear every answer for this account and start again?')) { restart(u); location.hash = 'type'; route(); } }
   else if ('out' in d) { logout(); location.href = 'index.html'; }
 });
